@@ -15,6 +15,7 @@ import 'package:image_picker/image_picker.dart';
 import 'cotejo_pago_dialog.dart';
 import 'novedades_helper.dart';
 import 'cobranza_screen.dart';
+import 'autorizacion_credito_dialog.dart';
 import 'package:excel/excel.dart' hide Border;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:ota_update/ota_update.dart';
@@ -1339,6 +1340,95 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
+  Future<void> _mostrarConfiguracionTelefonoJefe(BuildContext context) async {
+    final bool esDesarrollador = widget.rolUsuario.trim().toLowerCase() == 'desarrollador' ||
+        widget.codigoUsuario.trim().toLowerCase() == 'guillefox' ||
+        widget.codigoUsuario.trim().toLowerCase() == 'gfox';
+
+    if (!esDesarrollador) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('⛔ Acceso denegado: Solo el desarrollador puede modificar este número.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    final String telActual = await ServicioAutorizacionCredito.obtenerTelefonoJefe();
+    if (!context.mounted) return;
+
+    final telCtrl = TextEditingController(text: telActual);
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: Color(0xFFE8F5E9),
+              child: Icon(Icons.security, color: Color(0xFF2E7D32)),
+            ),
+            SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'WhatsApp Gerencia (Aprobador)',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+            ),
+          ],
+        ),
+        content: TextField(
+          controller: telCtrl,
+          keyboardType: TextInputType.phone,
+          decoration: InputDecoration(
+            labelText: 'Teléfono WhatsApp del Jefe',
+            hintText: 'Ej: 04141234567 o 584141234567',
+            prefixIcon: const Icon(Icons.phone_android, color: Colors.green),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+            helperText: 'Recibe las solicitudes de autorización por excepción',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF2E7D32)),
+            onPressed: () async {
+              final nuevoTel = telCtrl.text.trim();
+              if (nuevoTel.isEmpty) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  const SnackBar(content: Text('Ingresa un número válido'), backgroundColor: Colors.orange),
+                );
+                return;
+              }
+              final exito = await ServicioAutorizacionCredito.guardarTelefonoJefe(
+                telefono: nuevoTel,
+                rolUsuario: widget.rolUsuario,
+                codigoUsuario: widget.codigoUsuario,
+              );
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(exito
+                        ? '✅ Número de WhatsApp del aprobador actualizado en Firestore'
+                        : '⛔ Sin permisos para modificar este parámetro'),
+                    backgroundColor: exito ? Colors.green : Colors.red,
+                  ),
+                );
+              }
+            },
+            child: const Text('Guardar', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+    telCtrl.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     bool esDev = widget.rolUsuario == 'desarrollador';
@@ -1350,6 +1440,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         backgroundColor: Colors.pink.shade100,
         centerTitle: true,
         actions: [
+          if (esDev)
+            IconButton(
+              tooltip: 'Configurar WhatsApp del Jefe Aprobador',
+              icon: const Icon(Icons.settings_phone, color: Colors.pink),
+              onPressed: () => _mostrarConfiguracionTelefonoJefe(context),
+            ),
           IconButton(
             tooltip: 'Cerrar Sesión',
             icon: const Icon(Icons.logout, color: Colors.pink),
@@ -1405,6 +1501,24 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               ),
             ),
             const SizedBox(height: 20),
+
+            if (esDev) ...[
+              Card(
+                elevation: 2,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                child: ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFE8F5E9),
+                    child: Icon(Icons.settings_phone, color: Color(0xFF2E7D32)),
+                  ),
+                  title: const Text('WhatsApp del Jefe Aprobador', style: TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: const Text('Cambiar número que recibe autorizaciones de crédito'),
+                  trailing: const Icon(Icons.edit, color: Color(0xFF2E7D32)),
+                  onTap: () => _mostrarConfiguracionTelefonoJefe(context),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
 
             const Text('CONTROL Y DESPACHO', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.grey)),
             const SizedBox(height: 10),
@@ -3303,6 +3417,9 @@ class _FormularioScreenState extends State<FormularioScreen> {
         return estatus != 'Pagado' && estatus != 'Cancelado';
       }).toList();
 
+      bool fueAutorizadoPorExcepcion = false;
+      String? tokenExcepcion;
+
       if (pedidosSinPagar.isNotEmpty && widget.rolUsuario == 'vendedor') {
         double montoPendiente = 0;
         for (var p in pedidosSinPagar) {
@@ -3311,32 +3428,27 @@ class _FormularioScreenState extends State<FormularioScreen> {
 
         if (!mounted) return;
 
-        showDialog(
+        final resultado = await AutorizacionCreditoDialog.mostrar(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Row(
-              children: [
-                Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 28),
-                SizedBox(width: 8),
-                Text('Cliente con Deuda', style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold)),
-              ],
-            ),
-            content: Text(
-              'El cliente $nombreCliente tiene ${pedidosSinPagar.length} pedido(s) pendiente(s) por pagar.\n\n'
-              '• Deuda acumulada: \$${montoPendiente.toStringAsFixed(2)}\n\n'
-              'No es posible generar nuevos pedidos hasta que Administración registre el pago correspondiente.',
-            ),
-            actions: [
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.pink),
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Aceptar', style: TextStyle(color: Colors.white)),
-              ),
-            ],
-          ),
+          clienteNombre: nombreCliente,
+          clienteRif: rifNormalizado,
+          clienteCodigo: codigoClienteAsignado,
+          vendedorNombre: widget.nombreUsuario,
+          vendedorCodigo: widget.codigoUsuario,
+          rolUsuario: widget.rolUsuario,
+          montoDeuda: montoPendiente,
+          pedidosSinPagar: pedidosSinPagar,
         );
-        return;
+
+        if (resultado == null || resultado['aprobado'] != true) {
+          return;
+        }
+
+        fueAutorizadoPorExcepcion = true;
+        tokenExcepcion = resultado['token']?.toString();
       }
+
+      if (!mounted) return;
 
       Navigator.push(
         context,
@@ -3350,6 +3462,8 @@ class _FormularioScreenState extends State<FormularioScreen> {
             vendedor: widget.nombreUsuario,
             vendedorCodigo: widget.codigoUsuario,
             rolUsuario: widget.rolUsuario,
+            autorizacionExcepcion: fueAutorizadoPorExcepcion,
+            autorizacionToken: tokenExcepcion,
           ),
         ),
       );
@@ -3582,6 +3696,8 @@ class _FormularioScreenState extends State<FormularioScreen> {
 // ==========================================
 class CatalogoScreen extends StatefulWidget {
   final String codigoCliente, cliente, rif, direccion, observaciones, vendedor, vendedorCodigo, rolUsuario;
+  final bool autorizacionExcepcion;
+  final String? autorizacionToken;
 
   const CatalogoScreen({
     super.key,
@@ -3593,6 +3709,8 @@ class CatalogoScreen extends StatefulWidget {
     required this.vendedor,
     required this.vendedorCodigo,
     required this.rolUsuario,
+    this.autorizacionExcepcion = false,
+    this.autorizacionToken,
   });
 
   @override
@@ -3774,7 +3892,28 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
         'estatus': 'Procesado',
         'fecha': FieldValue.serverTimestamp(),
         'productos': listaProductos,
+        if (widget.autorizacionExcepcion) ...{
+          'autorizacion_excepcion': true,
+          'token_autorizacion': widget.autorizacionToken,
+          'autorizado_por': 'Gerencia',
+          'fecha_autorizacion': FieldValue.serverTimestamp(),
+        },
       });
+
+      if (widget.autorizacionExcepcion && widget.autorizacionToken != null) {
+        try {
+          await FirebaseFirestore.instance
+              .collection('solicitudes_autorizacion')
+              .doc(widget.autorizacionToken)
+              .update({
+            'usado': true,
+            'pedido_numero': numeroPedido,
+            'fecha_uso': FieldValue.serverTimestamp(),
+          });
+        } catch (e) {
+          debugPrint('Error actualizando token de autorización: $e');
+        }
+      }
 
       await Share.shareXFiles(
         [XFile(file.path)],
