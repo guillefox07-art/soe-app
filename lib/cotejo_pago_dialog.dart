@@ -43,67 +43,102 @@ void mostrarImagenComprobanteAmpliada(
   Uint8List? bytes,
   String? imageUrl,
 }) {
+  Widget construirError(String msg) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.broken_image_outlined, color: AppColors.textSecondary, size: 48),
+          const SizedBox(height: 10),
+          Text(
+            msg,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppColors.textPrimary, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    );
+  }
+
   showDialog(
     context: context,
     builder: (ctx) => Dialog(
-      backgroundColor: Colors.grey.shade900,
-      insetPadding: const EdgeInsets.all(10),
-      child: Stack(
+      backgroundColor: AppColors.surface,
+      insetPadding: const EdgeInsets.all(14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: AppColors.border),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Center(
-            child: InteractiveViewer(
-              panEnabled: true,
-              minScale: 0.5,
-              maxScale: 4.0,
-              child: bytes != null
-                  ? Image.memory(
-                      bytes,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) => const Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.broken_image, color: Colors.white70, size: 48),
-                            SizedBox(height: 8),
-                            Text(
-                              'No se pudo decodificar la imagen',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : Image.network(
-                      imageUrl ?? '',
-                      fit: BoxFit.contain,
-                      loadingBuilder: (context, child, loadingProgress) {
-                        if (loadingProgress == null) return child;
-                        return const Center(
-                          child: CircularProgressIndicator(color: Colors.white),
-                        );
-                      },
-                      errorBuilder: (context, error, stackTrace) => const Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.broken_image, color: Colors.white70, size: 48),
-                            SizedBox(height: 8),
-                            Text(
-                              'No se pudo cargar la imagen',
-                              style: TextStyle(color: Colors.white),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 8, 6),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Comprobante de Pago',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: AppColors.textPrimary),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close, color: AppColors.textSecondary),
+                  onPressed: () => Navigator.pop(ctx),
+                ),
+              ],
             ),
           ),
-          Positioned(
-            top: 10,
-            right: 10,
-            child: IconButton(
-              icon: const Icon(Icons.close, color: Colors.white, size: 30),
-              onPressed: () => Navigator.pop(ctx),
+          const Divider(height: 1),
+          Flexible(
+            child: Container(
+              width: double.infinity,
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(ctx).size.height * 0.72,
+              ),
+              color: AppColors.background,
+              padding: const EdgeInsets.all(12),
+              child: InteractiveViewer(
+                panEnabled: true,
+                minScale: 0.5,
+                maxScale: 4.0,
+                child: Center(
+                  child: bytes != null
+                      ? (bytes.isEmpty
+                          ? construirError('La imagen del comprobante está vacía')
+                          : Image.memory(
+                              bytes,
+                              fit: BoxFit.contain,
+                              frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                                if (wasSynchronouslyLoaded || frame != null) return child;
+                                return const Center(
+                                  child: CircularProgressIndicator(color: AppColors.primary),
+                                );
+                              },
+                              errorBuilder: (context, error, stackTrace) =>
+                                  construirError('No se pudo decodificar la imagen del comprobante'),
+                            ))
+                      : (imageUrl == null || imageUrl.trim().isEmpty
+                          ? construirError('No hay URL de comprobante disponible')
+                          : Image.network(
+                              imageUrl,
+                              fit: BoxFit.contain,
+                              loadingBuilder: (context, child, loadingProgress) {
+                                if (loadingProgress == null) return child;
+                                return const Center(
+                                  child: CircularProgressIndicator(color: AppColors.primary),
+                                );
+                              },
+                              errorBuilder: (context, error, stackTrace) =>
+                                  construirError('No se pudo cargar la imagen desde la URL'),
+                            )),
+                ),
+              ),
             ),
           ),
         ],
@@ -259,12 +294,20 @@ class ComprobanteImagenPreview extends StatelessWidget {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: Container(
-                  color: Colors.grey.shade100,
+                  color: AppColors.background,
                   child: Image.memory(
                     bytes,
                     height: height,
                     width: double.infinity,
                     fit: BoxFit.cover,
+                    frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+                      if (wasSynchronouslyLoaded || frame != null) return child;
+                      return Container(
+                        height: height,
+                        alignment: Alignment.center,
+                        child: const CircularProgressIndicator(color: AppColors.primary),
+                      );
+                    },
                     errorBuilder: (context, error, stackTrace) =>
                         _buildErrorBox('Error al renderizar la imagen del comprobante'),
                   ),

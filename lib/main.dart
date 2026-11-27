@@ -1,11 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'productos.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -169,6 +167,25 @@ Future<String> _generarCodigoCliente() async {
   return "CLSOE-${siguiente.toString().padLeft(3, '0')}";
 }
 
+Future<void> _compartirArchivoBytes({
+  required Uint8List bytes,
+  required String nombreArchivo,
+  required String mimeType,
+  required String texto,
+  String? asunto,
+}) async {
+  final xFile = XFile.fromData(
+    bytes,
+    name: nombreArchivo,
+    mimeType: mimeType,
+  );
+  await Share.shareXFiles(
+    [xFile],
+    text: texto,
+    subject: asunto,
+  );
+}
+
 // ==========================================
 // REPORTES EXCEL
 // ==========================================
@@ -265,15 +282,15 @@ Future<void> exportarReporteExcel({
     }
 
     var fileBytes = excel.save();
-    final tempDir = await getTemporaryDirectory();
-    final file = File('${tempDir.path}/Reporte_$tituloReporte.xlsx');
-    await file.writeAsBytes(fileBytes!);
-
-    await Share.shareXFiles(
-      [XFile(file.path)],
-      text: 'Reporte de ventas SOE: $tituloReporte',
-      subject: 'Reporte de ventas SOE: $tituloReporte',
-    );
+    if (fileBytes != null) {
+      await _compartirArchivoBytes(
+        bytes: Uint8List.fromList(fileBytes),
+        nombreArchivo: 'Reporte_$tituloReporte.xlsx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        texto: 'Reporte de ventas SOE: $tituloReporte',
+        asunto: 'Reporte de ventas SOE: $tituloReporte',
+      );
+    }
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -342,15 +359,15 @@ Future<void> exportarRankingProductos(BuildContext context) async {
     }
 
     var fileBytes = excel.save();
-    final tempDir = await getTemporaryDirectory();
-    final file = File('${tempDir.path}/Top_Productos_SOE.xlsx');
-    await file.writeAsBytes(fileBytes!);
-
-    await Share.shareXFiles(
-      [XFile(file.path)],
-      text: 'Top de Productos - SOE Cosméticos',
-      subject: 'Top de Productos - SOE Cosméticos',
-    );
+    if (fileBytes != null) {
+      await _compartirArchivoBytes(
+        bytes: Uint8List.fromList(fileBytes),
+        nombreArchivo: 'Top_Productos_SOE.xlsx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        texto: 'Top de Productos - SOE Cosméticos',
+        asunto: 'Top de Productos - SOE Cosméticos',
+      );
+    }
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -435,15 +452,15 @@ Future<void> exportarRankingVendedores(BuildContext context) async {
     }
 
     var fileBytes = excel.save();
-    final tempDir = await getTemporaryDirectory();
-    final file = File('${tempDir.path}/Top_Vendedores_SOE.xlsx');
-    await file.writeAsBytes(fileBytes!);
-
-    await Share.shareXFiles(
-      [XFile(file.path)],
-      text: 'Top de Vendedores - SOE Cosméticos',
-      subject: 'Top de Vendedores - SOE Cosméticos',
-    );
+    if (fileBytes != null) {
+      await _compartirArchivoBytes(
+        bytes: Uint8List.fromList(fileBytes),
+        nombreArchivo: 'Top_Vendedores_SOE.xlsx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        texto: 'Top de Vendedores - SOE Cosméticos',
+        asunto: 'Top de Vendedores - SOE Cosméticos',
+      );
+    }
   } catch (e) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -2506,12 +2523,18 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
         final img.Image resized = decoded.width > 800
             ? img.copyResize(decoded, width: 800)
             : decoded;
-        compressedBytes = Uint8List.fromList(img.encodeJpg(resized, quality: 65));
+        img.Image rgbImage = resized;
+        if (resized.numChannels == 4) {
+          final fondoBlanco = img.Image(width: resized.width, height: resized.height);
+          img.fill(fondoBlanco, color: img.ColorRgb8(255, 255, 255));
+          rgbImage = img.compositeImage(fondoBlanco, resized);
+        }
+        compressedBytes = Uint8List.fromList(img.encodeJpg(rgbImage, quality: 65));
 
         if (compressedBytes.length > 520 * 1024) {
-          final img.Image smaller = resized.width > 600
-              ? img.copyResize(resized, width: 600)
-              : resized;
+          final img.Image smaller = rgbImage.width > 600
+              ? img.copyResize(rgbImage, width: 600)
+              : rgbImage;
           compressedBytes = Uint8List.fromList(img.encodeJpg(smaller, quality: 45));
         }
       }
@@ -4072,9 +4095,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
         ),
       );
 
-      final output = await getTemporaryDirectory();
-      final file = File('${output.path}/Pedido_${numeroPedido.replaceAll('#', '')}_${widget.cliente.replaceAll(" ", "_")}.pdf');
-      await file.writeAsBytes(await pdf.save());
+      final pdfBytes = Uint8List.fromList(await pdf.save());
 
       List<Map<String, dynamic>> listaProductos = [];
       carrito.forEach((producto, cantidad) {
@@ -4130,9 +4151,12 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
         }
       }
 
-      await Share.shareXFiles(
-        [XFile(file.path)],
-        text: 'Adjunto pedido $numeroPedido de ${widget.cliente}',
+      await _compartirArchivoBytes(
+        bytes: pdfBytes,
+        nombreArchivo: 'Pedido_${numeroPedido.replaceAll('#', '')}_${widget.cliente.replaceAll(" ", "_")}.pdf',
+        mimeType: 'application/pdf',
+        texto: 'Adjunto pedido $numeroPedido de ${widget.cliente}',
+        asunto: 'Pedido $numeroPedido - SOE Cosméticos',
       );
 
       if (mounted) {

@@ -318,6 +318,41 @@ class _AutorizacionCreditoDialogState extends State<AutorizacionCreditoDialog> w
       });
     }
 
+    // 1.5 Verificar si ya existe una autorización aprobada y sin usar para este cliente
+    try {
+      final aprobadasPrevias = await FirebaseFirestore.instance
+          .collection('solicitudes_autorizacion')
+          .where('cliente_rif', isEqualTo: widget.clienteRif)
+          .where('estatus', isEqualTo: 'APROBADO')
+          .where('usado', isEqualTo: false)
+          .limit(1)
+          .get();
+
+      if (aprobadasPrevias.docs.isNotEmpty && mounted) {
+        final docAprobado = aprobadasPrevias.docs.first;
+        final dataAprobado = docAprobado.data();
+        setState(() {
+          _token = docAprobado.id;
+          _estatusActual = 'APROBADO';
+          _mensajeResolucion = dataAprobado['nota_gerencial']?.toString();
+          _creandoSolicitud = false;
+          _solicitudRegistrada = true;
+        });
+        Future.delayed(const Duration(milliseconds: 900), () {
+          if (mounted) {
+            Navigator.pop(context, {
+              'aprobado': true,
+              'token': docAprobado.id,
+              'nota': dataAprobado['nota_gerencial'],
+            });
+          }
+        });
+        return;
+      }
+    } catch (e) {
+      debugPrint('Verificación previa de autorización omitida: $e');
+    }
+
     // 2. Preparar resumen de pedidos pendientes
     final listaPedidosMap = widget.pedidosSinPagar.map((p) {
       final data = p.data() as Map<String, dynamic>;
@@ -456,6 +491,84 @@ class _AutorizacionCreditoDialogState extends State<AutorizacionCreditoDialog> w
     );
 
     if (mounted) setState(() => _enviandoAlerta = false);
+  }
+
+  Future<void> _aprobarDirectamenteDesdeApp() async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('solicitudes_autorizacion')
+          .doc(_token)
+          .set({
+        'estatus': 'APROBADO',
+        'fecha_resolucion': FieldValue.serverTimestamp(),
+        'resuelto_por': '${widget.vendedorNombre} (${widget.rolUsuario})',
+      }, SetOptions(merge: true));
+
+      if (!mounted) return;
+      Navigator.pop(context, {
+        'aprobado': true,
+        'token': _token,
+        'nota': 'Aprobación directa en App',
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error al aprobar directamente: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
+  Future<void> _verificarAprobacionSinCodigo() async {
+    try {
+      final docActual = await FirebaseFirestore.instance
+          .collection('solicitudes_autorizacion')
+          .doc(_token)
+          .get();
+
+      if (docActual.exists && docActual.data()?['estatus'] == 'APROBADO') {
+        if (!mounted) return;
+        Navigator.pop(context, {
+          'aprobado': true,
+          'token': _token,
+          'nota': docActual.data()?['nota_gerencial'],
+        });
+        return;
+      }
+
+      final aprobadasCliente = await FirebaseFirestore.instance
+          .collection('solicitudes_autorizacion')
+          .where('cliente_rif', isEqualTo: widget.clienteRif)
+          .where('estatus', isEqualTo: 'APROBADO')
+          .where('usado', isEqualTo: false)
+          .limit(1)
+          .get();
+
+      if (aprobadasCliente.docs.isNotEmpty && mounted) {
+        final doc = aprobadasCliente.docs.first;
+        Navigator.pop(context, {
+          'aprobado': true,
+          'token': doc.id,
+          'nota': doc.data()['nota_gerencial'],
+        });
+        return;
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Aún no aparece aprobada por gerencia. Se liberará automáticamente en cuanto la apruebe.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error al verificar aprobación: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
   }
 
   Future<void> _validarTokenManual() async {
@@ -827,7 +940,39 @@ class _AutorizacionCreditoDialogState extends State<AutorizacionCreditoDialog> w
                 ),
                 onPressed: _enviandoAlerta ? null : _enviarAlertaWhatsApp,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
+
+              if (esAdminODesarrollador)
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.green.shade700,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 48),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.verified_user),
+                  label: const Text(
+                    'APROBAR Y LIBERAR PEDIDO AHORA',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  onPressed: _aprobarDirectamenteDesdeApp,
+                )
+              else
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.green.shade800,
+                    side: BorderSide(color: Colors.green.shade700, width: 1.3),
+                    minimumSize: const Size(double.infinity, 46),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text(
+                    'YA FUE APROBADO (LIBERAR PEDIDO)',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                  ),
+                  onPressed: _verificarAprobacionSinCodigo,
+                ),
+              const SizedBox(height: 12),
 
               // Opción Alternativa: Ingresar Token Dictado Manualmente
               ExpansionTile(
