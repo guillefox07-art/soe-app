@@ -14,6 +14,7 @@ import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'cotejo_pago_dialog.dart';
 import 'novedades_helper.dart';
+import 'cobranza_screen.dart';
 import 'package:excel/excel.dart' hide Border;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:ota_update/ota_update.dart';
@@ -1433,6 +1434,29 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
             ElevatedButton.icon(
               style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.green.shade700,
+                minimumSize: const Size(double.infinity, 52),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              icon: const Icon(Icons.payments_outlined, color: Colors.white),
+              label: const Text('COBRANZA DIARIA Y ALERTAS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => CobranzaScreen(
+                      codigoUsuario: widget.codigoUsuario,
+                      nombreUsuario: widget.nombreUsuario,
+                      rolUsuario: widget.rolUsuario,
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
                 backgroundColor: Colors.purple.shade700,
                 minimumSize: const Size(double.infinity, 52),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -2287,6 +2311,24 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
       appBar: AppBar(
         title: Text(esAdminODev ? 'Pedidos y Pagos' : 'Mis Pedidos', style: const TextStyle(fontWeight: FontWeight.bold)),
         backgroundColor: Colors.pink.shade100,
+        actions: [
+          IconButton(
+            tooltip: 'Módulo de Cobranza Diaria',
+            icon: const Icon(Icons.payments_outlined, color: Colors.pink),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => CobranzaScreen(
+                    codigoUsuario: widget.codigoUsuario ?? '',
+                    nombreUsuario: widget.nombreUsuario ?? '',
+                    rolUsuario: widget.rolUsuario ?? 'vendedor',
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -3332,6 +3374,22 @@ class _FormularioScreenState extends State<FormularioScreen> {
         centerTitle: true,
         actions: [
           IconButton(
+            tooltip: 'Cobranza Diaria y Alertas',
+            icon: const Icon(Icons.payments_outlined, color: Colors.pink),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => CobranzaScreen(
+                    codigoUsuario: widget.codigoUsuario,
+                    nombreUsuario: widget.nombreUsuario,
+                    rolUsuario: widget.rolUsuario,
+                  ),
+                ),
+              );
+            },
+          ),
+          IconButton(
             tooltip: 'Mis Pedidos',
             icon: const Icon(Icons.receipt_long, color: Colors.pink),
             onPressed: () {
@@ -3380,12 +3438,37 @@ class _FormularioScreenState extends State<FormularioScreen> {
                     children: [
                       const Icon(Icons.badge, color: Colors.pink),
                       const SizedBox(width: 10),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('VENDEDOR: ${widget.nombreUsuario.toUpperCase()}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                          Text('CÓDIGO: ${widget.codigoUsuario}', style: const TextStyle(fontSize: 12, color: Colors.black87)),
-                        ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('VENDEDOR: ${widget.nombreUsuario.toUpperCase()}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                            Text('CÓDIGO: ${widget.codigoUsuario}', style: const TextStyle(fontSize: 12, color: Colors.black87)),
+                          ],
+                        ),
+                      ),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.green.shade700,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          elevation: 1,
+                        ),
+                        icon: const Icon(Icons.payments_outlined, size: 16),
+                        label: const Text('COBRANZA', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => CobranzaScreen(
+                                codigoUsuario: widget.codigoUsuario,
+                                nombreUsuario: widget.nombreUsuario,
+                                rolUsuario: widget.rolUsuario,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ),
