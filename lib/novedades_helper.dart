@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'app_theme.dart';
 
 class NovedadesHelper {
   static const String _prefKeyVersion = 'novedades_version_vista';
@@ -51,14 +52,25 @@ class NovedadesHelper {
         context: context,
         barrierDismissible: false,
         builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          backgroundColor: AppColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: AppColors.border),
+          ),
+          titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+          contentPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           title: Row(
             children: [
-              const CircleAvatar(
-                backgroundColor: Color(0xFFFCE4EC),
-                child: Icon(Icons.new_releases, color: Colors.pink),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.auto_awesome, color: AppColors.primary, size: 22),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -67,13 +79,25 @@ class NovedadesHelper {
                       titulo,
                       style: const TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.pink,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
                       ),
                     ),
-                    Text(
-                      'Versión $versionRemota',
-                      style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    const SizedBox(height: 2),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: AppColors.secondarySoft,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'Versión $versionRemota',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.secondary,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -81,42 +105,62 @@ class NovedadesHelper {
             ],
           ),
           content: SingleChildScrollView(
-            child: listaNovedades.isEmpty
-                ? const Text(
-                    '¡Hemos actualizado la aplicación con mejoras y nuevas funcionalidades!',
-                    style: TextStyle(fontSize: 14),
-                  )
-                : Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: listaNovedades.map((item) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4.0),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('• ', style: TextStyle(color: Colors.pink, fontWeight: FontWeight.bold, fontSize: 16)),
-                            Expanded(
-                              child: Text(item, style: const TextStyle(fontSize: 13.5, height: 1.35)),
-                            ),
-                          ],
-                        ),
-                      );
-                    }).toList(),
-                  ),
+            child: Container(
+              width: double.maxFinite,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: listaNovedades.isEmpty
+                  ? const Text(
+                      '¡Hemos actualizado la aplicación con mejoras y nuevas funcionalidades!',
+                      style: TextStyle(fontSize: 13.5, color: AppColors.textPrimary, height: 1.4),
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: listaNovedades.map((item) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4.0),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.check_circle_outline, color: AppColors.primary, size: 17),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  item,
+                                  style: const TextStyle(
+                                    fontSize: 13.5,
+                                    color: AppColors.textPrimary,
+                                    height: 1.4,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }).toList(),
+                    ),
+            ),
           ),
           actions: [
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.pink,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                onPressed: () async {
+                  await prefs.setString(_prefKeyVersion, versionRemota);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+                child: const Text('Entendido', style: TextStyle(fontWeight: FontWeight.w700)),
               ),
-              onPressed: () async {
-                await prefs.setString(_prefKeyVersion, versionRemota);
-                if (ctx.mounted) Navigator.pop(ctx);
-              },
-              child: const Text('Entendido', style: TextStyle(fontWeight: FontWeight.bold)),
             ),
           ],
         ),

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'app_theme.dart';
 
 /// Limpia prefijos `data:image/...;base64,`, saltos de línea y espacios
 /// antes de decodificar con `base64Decode`.
@@ -300,18 +301,43 @@ class CotejoPagoDialog {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        backgroundColor: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(18),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+        contentPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
         title: Row(
           children: [
-            const CircleAvatar(
-              backgroundColor: Color(0xFFFFF3E0),
-              child: Icon(Icons.receipt_long, color: Colors.orange),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: AppColors.warningSoft,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.receipt_long, color: AppColors.warning, size: 22),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
-              child: Text(
-                'Cotejo de Pago $numPedido',
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.pink),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Cotejo de Pago $numPedido',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Validación de comprobante adjunto',
+                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                  ),
+                ],
               ),
             ),
           ],
@@ -321,17 +347,46 @@ class CotejoPagoDialog {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Cliente: $cliente', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              const SizedBox(height: 2),
-              Text('RIF: $rif', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-              Text('Vendedor: $vendedor', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-              const SizedBox(height: 6),
-              Text(
-                'Total: \$${total.toStringAsFixed(2)}',
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.green),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      cliente,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14.5,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text('RIF: $rif • Vendedor: $vendedor', style: const TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Total del pedido:', style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary)),
+                        Text(
+                          '\$${total.toStringAsFixed(2)}',
+                          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.success),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 12),
-              const Text('Comprobante adjunto:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              const SizedBox(height: 14),
+              const Text(
+                'Comprobante adjunto:',
+                style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+              ),
               const SizedBox(height: 6),
               ComprobanteImagenPreview(
                 docId: docPedido.id,
@@ -343,23 +398,23 @@ class CotejoPagoDialog {
         ),
         actions: [
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: Colors.grey.shade700),
+            style: TextButton.styleFrom(foregroundColor: AppColors.textSecondary),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Revisar más tarde'),
           ),
           TextButton(
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
             onPressed: () async {
               Navigator.pop(ctx, false);
               await _mostrarDialogoMotivoRechazo(context, docPedido.id, numPedido);
             },
-            child: const Text('Rechazar', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('Rechazar', style: TextStyle(fontWeight: FontWeight.w700)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.green.shade700,
+              backgroundColor: AppColors.success,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
             onPressed: () async {
               await FirebaseFirestore.instance
@@ -375,12 +430,12 @@ class CotejoPagoDialog {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
                     content: Text('✅ Pedido $numPedido confirmado como Pagado.'),
-                    backgroundColor: Colors.green,
+                    backgroundColor: AppColors.success,
                   ),
                 );
               }
             },
-            child: const Text('Confirmar Pagado', style: TextStyle(fontWeight: FontWeight.bold)),
+            child: const Text('Confirmar Pagado', style: TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
       ),

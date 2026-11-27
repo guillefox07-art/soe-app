@@ -16,6 +16,7 @@ import 'cotejo_pago_dialog.dart';
 import 'novedades_helper.dart';
 import 'cobranza_screen.dart';
 import 'autorizacion_credito_dialog.dart';
+import 'app_theme.dart';
 import 'package:excel/excel.dart' hide Border;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:ota_update/ota_update.dart';
@@ -458,10 +459,7 @@ class SoeApp extends StatelessWidget {
     return MaterialApp(
       title: 'SOE Cosméticos',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.pink),
-        useMaterial3: true,
-      ),
+      theme: AppTheme.lightTheme,
       home: const LoginScreen(),
     );
   }
@@ -1001,9 +999,7 @@ class _TerminosCondicionesScreenState extends State<TerminosCondicionesScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Acuerdo Legal y Confidencialidad', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-        backgroundColor: Colors.pink.shade100,
-        centerTitle: true,
+        title: const Text('Acuerdo Legal y Confidencialidad', style: TextStyle(fontSize: 17)),
         automaticallyImplyLeading: false,
         actions: [
           IconButton(
@@ -1429,285 +1425,374 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     telCtrl.dispose();
   }
 
+  Widget _buildModuloGridCard({
+    required String titulo,
+    required String subtitulo,
+    required IconData icono,
+    required Color color,
+    required Color bgColor,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: bgColor,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icono, color: color, size: 24),
+              ),
+              const Spacer(),
+              Text(
+                titulo,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitulo,
+                style: const TextStyle(fontSize: 11.5, color: AppColors.textSecondary),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     bool esDev = widget.rolUsuario == 'desarrollador';
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(esDev ? 'Panel Desarrollador' : 'Panel de Administración', style: const TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.pink.shade100,
-        centerTitle: true,
+        title: Text(esDev ? 'Panel Desarrollador' : 'Panel de Administración'),
         actions: [
           if (esDev)
             IconButton(
               tooltip: 'Configurar WhatsApp del Jefe Aprobador',
-              icon: const Icon(Icons.settings_phone, color: Colors.pink),
+              icon: const Icon(Icons.settings_phone, color: AppColors.secondary),
               onPressed: () => _mostrarConfiguracionTelefonoJefe(context),
             ),
           IconButton(
             tooltip: 'Cerrar Sesión',
-            icon: const Icon(Icons.logout, color: Colors.pink),
+            icon: const Icon(Icons.logout, color: AppColors.textSecondary),
             onPressed: () => _cerrarSesion(context),
           ),
           IconButton(
             tooltip: 'Salir de la app',
-            icon: const Icon(Icons.power_settings_new, color: Colors.pink),
+            icon: const Icon(Icons.power_settings_new, color: AppColors.danger),
             onPressed: () => confirmarSalidaApp(context),
           ),
         ],
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(20.0),
-        child: ListView(
-          children: [
-            Card(
-              elevation: 2,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 28,
-                      backgroundColor: Colors.pink.shade100,
-                      child: Icon(esDev ? Icons.terminal : Icons.admin_panel_settings, size: 32, color: Colors.pink),
+      body: ListView(
+        padding: const EdgeInsets.all(16.0),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: esDev ? AppColors.secondarySoft : AppColors.primarySoft,
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(widget.nombreUsuario, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                          Text('Código: ${widget.codigoUsuario}', style: const TextStyle(fontSize: 13, color: Colors.grey)),
-                          const SizedBox(height: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.pink.shade50,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              esDev ? 'DESARROLLADOR' : 'ADMINISTRADOR',
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.pink),
-                            ),
+                    child: Icon(
+                      esDev ? Icons.terminal : Icons.admin_panel_settings,
+                      size: 28,
+                      color: esDev ? AppColors.secondary : AppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.nombreUsuario,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
                           ),
-                        ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Código: ${widget.codigoUsuario}',
+                          style: const TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: esDev ? AppColors.secondarySoft : AppColors.primarySoft,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      esDev ? 'DESARROLLADOR' : 'ADMIN',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: esDev ? AppColors.secondary : AppColors.primary,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 20),
+          ),
+          const SizedBox(height: 14),
 
-            if (esDev) ...[
-              Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    backgroundColor: Color(0xFFE8F5E9),
-                    child: Icon(Icons.settings_phone, color: Color(0xFF2E7D32)),
+          if (esDev) ...[
+            Card(
+              child: ListTile(
+                leading: Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: AppColors.secondarySoft,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  title: const Text('WhatsApp del Jefe Aprobador', style: TextStyle(fontWeight: FontWeight.bold)),
-                  subtitle: const Text('Cambiar número que recibe autorizaciones de crédito'),
-                  trailing: const Icon(Icons.edit, color: Color(0xFF2E7D32)),
-                  onTap: () => _mostrarConfiguracionTelefonoJefe(context),
+                  child: const Icon(Icons.settings_phone, color: AppColors.secondary),
                 ),
+                title: const Text(
+                  'WhatsApp del Jefe Aprobador',
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textPrimary),
+                ),
+                subtitle: const Text(
+                  'Cambiar número que recibe autorizaciones de crédito',
+                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                ),
+                trailing: const Icon(Icons.edit_outlined, color: AppColors.secondary),
+                onTap: () => _mostrarConfiguracionTelefonoJefe(context),
               ),
-              const SizedBox(height: 16),
+            ),
+            const SizedBox(height: 18),
+          ],
+
+          const Text(
+            'CONTROL Y DESPACHO',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary, letterSpacing: 0.6),
+          ),
+          const SizedBox(height: 10),
+
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: 1.28,
+            children: [
+              _buildModuloGridCard(
+                titulo: 'Pedidos y Pagos',
+                subtitulo: 'Estatus y cotejos',
+                icono: Icons.assignment_turned_in_outlined,
+                color: AppColors.primary,
+                bgColor: AppColors.primarySoft,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => GestionPedidosScreen(
+                        codigoUsuario: widget.codigoUsuario,
+                        nombreUsuario: widget.nombreUsuario,
+                        rolUsuario: widget.rolUsuario,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              _buildModuloGridCard(
+                titulo: 'Cobranza Diaria',
+                subtitulo: 'Deudores y alertas',
+                icono: Icons.payments_outlined,
+                color: AppColors.secondary,
+                bgColor: AppColors.secondarySoft,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => CobranzaScreen(
+                        codigoUsuario: widget.codigoUsuario,
+                        nombreUsuario: widget.nombreUsuario,
+                        rolUsuario: widget.rolUsuario,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              _buildModuloGridCard(
+                titulo: 'Usuarios',
+                subtitulo: 'Agentes y roles',
+                icono: Icons.manage_accounts_outlined,
+                color: AppColors.primary,
+                bgColor: AppColors.primarySoft,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const GestionUsuariosScreen()),
+                  );
+                },
+              ),
+              _buildModuloGridCard(
+                titulo: 'Clientes',
+                subtitulo: 'Cartera comercial',
+                icono: Icons.groups_outlined,
+                color: AppColors.secondary,
+                bgColor: AppColors.secondarySoft,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const GestionClientesScreen()),
+                  );
+                },
+              ),
             ],
+          ),
+          const SizedBox(height: 22),
 
-            const Text('CONTROL Y DESPACHO', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.grey)),
-            const SizedBox(height: 10),
+          const Text(
+            'RANKINGS Y REPORTES',
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textSecondary, letterSpacing: 0.6),
+          ),
+          const SizedBox(height: 10),
 
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.orange.shade800,
-                minimumSize: const Size(double.infinity, 52),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              icon: const Icon(Icons.assignment_turned_in, color: Colors.white),
-              label: const Text('PEDIDOS Y PAGOS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => GestionPedidosScreen(
-                      codigoUsuario: widget.codigoUsuario,
-                      nombreUsuario: widget.nombreUsuario,
-                      rolUsuario: widget.rolUsuario,
-                    ),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 10),
-
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green.shade700,
-                minimumSize: const Size(double.infinity, 52),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              icon: const Icon(Icons.payments_outlined, color: Colors.white),
-              label: const Text('COBRANZA DIARIA Y ALERTAS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => CobranzaScreen(
-                      codigoUsuario: widget.codigoUsuario,
-                      nombreUsuario: widget.nombreUsuario,
-                      rolUsuario: widget.rolUsuario,
-                    ),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 10),
-
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.purple.shade700,
-                minimumSize: const Size(double.infinity, 52),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              icon: const Icon(Icons.manage_accounts, color: Colors.white),
-              label: const Text('GESTIÓN DE USUARIOS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const GestionUsuariosScreen()),
-                );
-              },
-            ),
-            const SizedBox(height: 10),
-
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blue.shade800,
-                minimumSize: const Size(double.infinity, 52),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              icon: const Icon(Icons.groups_outlined, color: Colors.white),
-              label: const Text('GESTIÓN DE CLIENTES', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const GestionClientesScreen()),
-                );
-              },
-            ),
-            const SizedBox(height: 25),
-
-            const Text('RANKINGS Y REPORTES', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.grey)),
-            const SizedBox(height: 10),
-
-            // RANKINGS INTERACTIVOS CON MEDALLAS EN PANTALLA
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.amber.shade800,
-                minimumSize: const Size(double.infinity, 50),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              icon: const Icon(Icons.emoji_events, color: Colors.white),
-              label: const Text('🏆 RANKINGS INTERACTIVOS (TOP 10)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (context) => const RankingInteractivosScreen()),
-                );
-              },
-            ),
-            const SizedBox(height: 10),
-
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.deepPurple.shade600,
-                minimumSize: const Size(double.infinity, 50),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              icon: const Icon(Icons.leaderboard, color: Colors.white),
-              label: const Text('TOP PRODUCTOS (EXCEL)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-              onPressed: () => exportarRankingProductos(context),
-            ),
-            const SizedBox(height: 10),
-
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.blueGrey.shade700,
-                minimumSize: const Size(double.infinity, 50),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              icon: const Icon(Icons.badge, color: Colors.white),
-              label: const Text('TOP VENDEDORES (EXCEL)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-              onPressed: () => exportarRankingVendedores(context),
-            ),
-            const SizedBox(height: 10),
-
-            ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green.shade700,
-                minimumSize: const Size(double.infinity, 50),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              icon: const Icon(Icons.table_chart, color: Colors.white),
-              label: const Text('REPORTE VENTAS GLOBAL (EXCEL)', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-              onPressed: () => exportarReporteExcel(context: context, tituloReporte: "Global"),
-            ),
-            const SizedBox(height: 10),
-
-            Row(
+          Card(
+            child: Column(
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.teal)),
-                    icon: const Icon(Icons.badge, color: Colors.teal),
-                    label: const Text('POR VENDEDOR', style: TextStyle(color: Colors.teal, fontSize: 12)),
-                    onPressed: () => _mostrarFiltroVendedor(context),
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(8)),
+                    child: const Icon(Icons.emoji_events_outlined, color: AppColors.primary),
                   ),
+                  title: const Text('Rankings Interactivos (Top 10)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textPrimary)),
+                  subtitle: const Text('SOE, Kabellitos y Hotelería por período', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  trailing: const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const RankingInteractivosScreen()),
+                    );
+                  },
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(side: const BorderSide(color: Colors.indigo)),
-                    icon: const Icon(Icons.person, color: Colors.indigo),
-                    label: const Text('POR CLIENTE', style: TextStyle(color: Colors.indigo, fontSize: 12)),
-                    onPressed: () => _mostrarFiltroCliente(context),
+                const Divider(),
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: AppColors.secondarySoft, borderRadius: BorderRadius.circular(8)),
+                    child: const Icon(Icons.leaderboard_outlined, color: AppColors.secondary),
                   ),
+                  title: const Text('Top Productos (Excel)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textPrimary)),
+                  subtitle: const Text('Exportar ranking de unidades y facturación', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  trailing: const Icon(Icons.download_outlined, color: AppColors.secondary),
+                  onTap: () => exportarRankingProductos(context),
+                ),
+                const Divider(),
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: AppColors.primarySoft, borderRadius: BorderRadius.circular(8)),
+                    child: const Icon(Icons.badge_outlined, color: AppColors.primary),
+                  ),
+                  title: const Text('Top Vendedores (Excel)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textPrimary)),
+                  subtitle: const Text('Consolidado de rendimiento comercial', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  trailing: const Icon(Icons.download_outlined, color: AppColors.primary),
+                  onTap: () => exportarRankingVendedores(context),
+                ),
+                const Divider(),
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: AppColors.secondarySoft, borderRadius: BorderRadius.circular(8)),
+                    child: const Icon(Icons.table_chart_outlined, color: AppColors.secondary),
+                  ),
+                  title: const Text('Reporte Ventas Global (Excel)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textPrimary)),
+                  subtitle: const Text('Histórico completo de pedidos', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  trailing: const Icon(Icons.download_outlined, color: AppColors.secondary),
+                  onTap: () => exportarReporteExcel(context: context, tituloReporte: "Global"),
                 ),
               ],
             ),
-            const SizedBox(height: 25),
-            const Divider(),
-            const SizedBox(height: 10),
+          ),
+          const SizedBox(height: 10),
 
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 55),
-                side: const BorderSide(color: Colors.pink, width: 1.5),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-              ),
-              icon: const Icon(Icons.add_shopping_cart, color: Colors.pink),
-              label: const Text('CREAR NUEVO PEDIDO', style: TextStyle(color: Colors.pink, fontWeight: FontWeight.bold)),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => FormularioScreen(
-                      nombreUsuario: widget.nombreUsuario,
-                      codigoUsuario: widget.codigoUsuario,
-                      rolUsuario: widget.rolUsuario,
-                    ),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: AppColors.surface,
+                    foregroundColor: AppColors.secondary,
                   ),
-                );
-              },
+                  icon: const Icon(Icons.badge_outlined, size: 18),
+                  label: const Text('Por Vendedor', style: TextStyle(fontSize: 12.5)),
+                  onPressed: () => _mostrarFiltroVendedor(context),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: AppColors.surface,
+                    foregroundColor: AppColors.primary,
+                  ),
+                  icon: const Icon(Icons.person_outline, size: 18),
+                  label: const Text('Por Cliente', style: TextStyle(fontSize: 12.5)),
+                  onPressed: () => _mostrarFiltroCliente(context),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(double.infinity, 52),
             ),
-          ],
-        ),
+            icon: const Icon(Icons.add_shopping_cart),
+            label: const Text('CREAR NUEVO PEDIDO'),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => FormularioScreen(
+                    nombreUsuario: widget.nombreUsuario,
+                    codigoUsuario: widget.codigoUsuario,
+                    rolUsuario: widget.rolUsuario,
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
       ),
     );
   }
@@ -2252,15 +2337,15 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
     IconData iconoEstadoPago = Icons.upload_file;
 
     if (estadoPago == 'en_revision') {
-      colorEstadoPago = Colors.orange;
+      colorEstadoPago = AppColors.warning;
       textoEstadoPago = '⏳ En revisión';
       iconoEstadoPago = Icons.hourglass_top;
     } else if (estadoPago == 'pagado') {
-      colorEstadoPago = Colors.green;
+      colorEstadoPago = AppColors.success;
       textoEstadoPago = '✅ Pago confirmado';
       iconoEstadoPago = Icons.check_circle;
     } else if (estadoPago == 'rechazado') {
-      colorEstadoPago = Colors.red;
+      colorEstadoPago = AppColors.danger;
       textoEstadoPago = '❌ Rechazado';
       iconoEstadoPago = Icons.cancel;
     }
@@ -2318,7 +2403,8 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
         if (estadoPago != 'pagado')
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.indigo.shade700,
+              backgroundColor: AppColors.secondary,
+              foregroundColor: Colors.white,
               minimumSize: const Size(double.infinity, 44),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             ),
@@ -2423,12 +2509,11 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(esAdminODev ? 'Pedidos y Pagos' : 'Mis Pedidos', style: const TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.pink.shade100,
+        title: Text(esAdminODev ? 'Pedidos y Pagos' : 'Mis Pedidos'),
         actions: [
           IconButton(
             tooltip: 'Módulo de Cobranza Diaria',
-            icon: const Icon(Icons.payments_outlined, color: Colors.pink),
+            icon: const Icon(Icons.payments_outlined, color: AppColors.secondary),
             onPressed: () {
               Navigator.push(
                 context,
@@ -2747,8 +2832,7 @@ class GestionClientesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Gestión de Clientes', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.pink.shade100,
+        title: const Text('Gestión de Clientes'),
       ),
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance.collection('clientes').snapshots(),
@@ -2981,8 +3065,7 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Gestión de Usuarios', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.pink.shade100,
+        title: const Text('Gestión de Usuarios'),
         actions: [
           IconButton(
             tooltip: 'Crear Usuario',
@@ -3483,13 +3566,11 @@ class _FormularioScreenState extends State<FormularioScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(esAdminODev ? 'Pedido (${widget.rolUsuario})' : 'Datos del Pedido', style: const TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.pink.shade100,
-        centerTitle: true,
+        title: Text(esAdminODev ? 'Pedido (${widget.rolUsuario})' : 'Datos del Pedido'),
         actions: [
           IconButton(
             tooltip: 'Cobranza Diaria y Alertas',
-            icon: const Icon(Icons.payments_outlined, color: Colors.pink),
+            icon: const Icon(Icons.payments_outlined, color: AppColors.secondary),
             onPressed: () {
               Navigator.push(
                 context,
@@ -3505,7 +3586,7 @@ class _FormularioScreenState extends State<FormularioScreen> {
           ),
           IconButton(
             tooltip: 'Mis Pedidos',
-            icon: const Icon(Icons.receipt_long, color: Colors.pink),
+            icon: const Icon(Icons.receipt_long, color: AppColors.primary),
             onPressed: () {
               Navigator.push(
                 context,
@@ -3521,17 +3602,17 @@ class _FormularioScreenState extends State<FormularioScreen> {
           ),
           IconButton(
             tooltip: 'Nuevo Pedido / Limpiar',
-            icon: const Icon(Icons.cleaning_services_outlined, color: Colors.pink),
+            icon: const Icon(Icons.cleaning_services_outlined, color: AppColors.textSecondary),
             onPressed: _limpiarFormulario,
           ),
           IconButton(
             tooltip: 'Cerrar Sesión',
-            icon: const Icon(Icons.logout, color: Colors.pink),
+            icon: const Icon(Icons.logout, color: AppColors.textSecondary),
             onPressed: _cerrarSesionVendedor,
           ),
           IconButton(
             tooltip: 'Salir de la app',
-            icon: const Icon(Icons.power_settings_new, color: Colors.pink),
+            icon: const Icon(Icons.power_settings_new, color: AppColors.danger),
             onPressed: () => confirmarSalidaApp(context),
           ),
         ],
@@ -3543,34 +3624,48 @@ class _FormularioScreenState extends State<FormularioScreen> {
           child: ListView(
             children: [
               Card(
-                color: Colors.pink.shade50,
-                elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 child: Padding(
-                  padding: const EdgeInsets.all(12.0),
+                  padding: const EdgeInsets.all(14.0),
                   child: Row(
                     children: [
-                      const Icon(Icons.badge, color: Colors.pink),
-                      const SizedBox(width: 10),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppColors.primarySoft,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.badge_outlined, color: AppColors.primary),
+                      ),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text('VENDEDOR: ${widget.nombreUsuario.toUpperCase()}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                            Text('CÓDIGO: ${widget.codigoUsuario}', style: const TextStyle(fontSize: 12, color: Colors.black87)),
+                            Text(
+                              widget.nombreUsuario.toUpperCase(),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13.5,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'CÓDIGO: ${widget.codigoUsuario}',
+                              style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                            ),
                           ],
                         ),
                       ),
                       ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green.shade700,
+                          backgroundColor: AppColors.secondary,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          elevation: 1,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
                         icon: const Icon(Icons.payments_outlined, size: 16),
-                        label: const Text('COBRANZA', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                        label: const Text('COBRANZA', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5)),
                         onPressed: () {
                           Navigator.push(
                             context,
@@ -3588,10 +3683,18 @@ class _FormularioScreenState extends State<FormularioScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 15),
+              const SizedBox(height: 18),
 
-              const Text('Información del Cliente', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.pink)),
-              const SizedBox(height: 12),
+              const Text(
+                'INFORMACIÓN DEL CLIENTE',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textSecondary,
+                  letterSpacing: 0.6,
+                ),
+              ),
+              const SizedBox(height: 10),
 
               TextFormField(
                 controller: nombreCtrl,
@@ -3995,8 +4098,7 @@ class _CatalogoScreenState extends State<CatalogoScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Inventario', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.pink.shade100,
+        title: const Text('Inventario'),
         actions: [
           IconButton(
             tooltip: 'Mis Ventas (Excel)',
