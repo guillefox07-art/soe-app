@@ -21,6 +21,8 @@ class NovedadesHelper {
       if (!doc.exists || doc.data() == null) return;
       final data = doc.data()!;
 
+      if (data['activo'] == false) return;
+
       final String versionRemota = (data['version'] ?? '').toString().trim();
       if (versionRemota.isEmpty) return;
 

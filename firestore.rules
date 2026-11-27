@@ -62,6 +62,14 @@ service cloud.firestore {
     }
 
     // =========================================================================
+    // COLECCIÓN: CONFIGURACIÓN DE NOVEDADES ('configuracion_app/novedades')
+    // =========================================================================
+    match /configuracion_app/{docId} {
+      allow read: if true;
+      allow write: if esDesarrolladorAutorizado();
+    }
+
+    // =========================================================================
     // COLECCIÓN: SOLICITUDES DE AUTORIZACIÓN DE CRÉDITO POR EXCEPCIÓN
     // =========================================================================
     match /solicitudes_autorizacion/{tokenId} {
