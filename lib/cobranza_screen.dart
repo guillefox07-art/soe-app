@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 import 'buscador_clientes_widget.dart';
+import 'app_theme.dart';
 
 // ============================================================================
 // MODELOS DE DATOS PARA COBRANZA
@@ -1331,10 +1332,9 @@ class _CobranzaScreenState extends State<CobranzaScreen> {
     bool esVendedor = widget.rolUsuario == 'vendedor';
 
     return Scaffold(
-      backgroundColor: Colors.grey.shade50,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Cobranza Diaria y Alertas', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.pink.shade100,
+        title: const Text('Cobranza Diaria y Alertas'),
         actions: [
           if (!esVendedor)
             StreamBuilder<QuerySnapshot>(
@@ -1349,7 +1349,7 @@ class _CobranzaScreenState extends State<CobranzaScreen> {
                   label: Text('$pendientes'),
                   child: IconButton(
                     tooltip: 'Autorizaciones de Crédito',
-                    icon: const Icon(Icons.verified_user_outlined, color: Colors.pink),
+                    icon: const Icon(Icons.verified_user_outlined, color: AppColors.primary),
                     onPressed: () => _mostrarModalSolicitudesAutorizacion(context),
                   ),
                 );
@@ -1357,7 +1357,7 @@ class _CobranzaScreenState extends State<CobranzaScreen> {
             ),
           IconButton(
             tooltip: 'Recargar Datos',
-            icon: const Icon(Icons.refresh, color: Colors.pink),
+            icon: const Icon(Icons.refresh, color: AppColors.secondary),
             onPressed: () => _cargarTelefonosDesdeBD(),
           ),
         ],
@@ -1496,21 +1496,21 @@ class _CobranzaScreenState extends State<CobranzaScreen> {
 
               // Botón de Alerta Consolidada Diaria
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 4.0),
+                padding: const EdgeInsets.fromLTRB(14.0, 10.0, 14.0, 4.0),
                 child: Row(
                   children: [
                     Expanded(
                       child: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.pink.shade700,
+                          backgroundColor: AppColors.primary,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          padding: const EdgeInsets.symmetric(vertical: 11),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                         ),
-                        icon: const Icon(Icons.campaign, size: 20),
+                        icon: const Icon(Icons.campaign_outlined, size: 20),
                         label: Text(
-                          esVendedor ? '📢 MI AGENDA DE COBRANZA DEL DÍA' : '📢 ALERTA DIARIA PARA VENDEDOR',
-                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5),
+                          esVendedor ? 'MI AGENDA DE COBRANZA DEL DÍA' : 'ALERTA DIARIA PARA VENDEDOR',
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
                         ),
                         onPressed: () {
                           _mostrarResumenDiarioVendedor(
@@ -1534,28 +1534,34 @@ class _CobranzaScreenState extends State<CobranzaScreen> {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                color: Colors.amber.shade50,
+                decoration: const BoxDecoration(
+                  color: AppColors.surface,
+                  border: Border(
+                    top: BorderSide(color: AppColors.border),
+                    bottom: BorderSide(color: AppColors.border),
+                  ),
+                ),
                 child: Row(
                   children: [
-                    Icon(Icons.history_toggle_off, size: 16, color: Colors.amber.shade900),
-                    const SizedBox(width: 6),
+                    const Icon(Icons.history_toggle_off, size: 16, color: AppColors.secondary),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         _tipoOrden == 'antigua_primero'
-                            ? 'Orden cronológico: Deuda más antigua a la más nueva (Mayor prioridad primero)'
+                            ? 'Orden cronológico: Deuda más antigua primero'
                             : (_tipoOrden == 'monto_mayor'
                                 ? 'Ordenado por mayor monto adeudado'
                                 : 'Ordenado por deuda más reciente'),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.amber.shade900,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ),
                     PopupMenuButton<String>(
                       tooltip: 'Cambiar orden',
-                      icon: Icon(Icons.sort, size: 18, color: Colors.amber.shade900),
+                      icon: const Icon(Icons.sort, size: 18, color: AppColors.secondary),
                       onSelected: (val) => setState(() => _tipoOrden = val),
                       itemBuilder: (ctx) => const [
                         PopupMenuItem(
@@ -1608,15 +1614,9 @@ class _CobranzaScreenState extends State<CobranzaScreen> {
   }) {
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 4,
-            offset: const Offset(0, 2),
-          ),
-        ],
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
       child: Row(
         children: [
@@ -1624,8 +1624,8 @@ class _CobranzaScreenState extends State<CobranzaScreen> {
             child: _buildTarjetaMetrica(
               titulo: 'TOTAL DEUDA',
               valor: '\$${totalDeuda.toStringAsFixed(2)}',
-              icono: Icons.payments,
-              color: Colors.green.shade700,
+              icono: Icons.payments_outlined,
+              color: AppColors.success,
             ),
           ),
           const SizedBox(width: 8),
@@ -1634,25 +1634,25 @@ class _CobranzaScreenState extends State<CobranzaScreen> {
               titulo: 'CLIENTES',
               valor: '$totalClientes',
               icono: Icons.people_alt_outlined,
-              color: Colors.blue.shade700,
+              color: AppColors.secondary,
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: _buildTarjetaMetrica(
-              titulo: 'MAYOR RETRASO',
+              titulo: 'MÁX. RETRASO',
               valor: '$maxDiasRetraso d',
-              icono: Icons.timer,
-              color: Colors.orange.shade800,
+              icono: Icons.timer_outlined,
+              color: AppColors.warning,
             ),
           ),
           const SizedBox(width: 8),
           Expanded(
             child: _buildTarjetaMetrica(
-              titulo: 'CRÍTICOS (+30d)',
+              titulo: 'CRÍTICOS +30d',
               valor: '$criticos',
-              icono: Icons.warning,
-              color: Colors.red.shade700,
+              icono: Icons.warning_amber_rounded,
+              color: AppColors.danger,
             ),
           ),
         ],
@@ -1667,11 +1667,11 @@ class _CobranzaScreenState extends State<CobranzaScreen> {
     required Color color,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+      padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 6),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
+        color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withOpacity(0.2)),
+        border: Border.all(color: color.withValues(alpha: 0.22)),
       ),
       child: Column(
         children: [
@@ -1682,17 +1682,24 @@ class _CobranzaScreenState extends State<CobranzaScreen> {
             child: Text(
               valor,
               style: TextStyle(
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w800,
                 fontSize: 14,
                 color: color,
               ),
             ),
           ),
-          Text(
-            titulo,
-            style: TextStyle(fontSize: 8.5, color: Colors.grey.shade700, fontWeight: FontWeight.bold),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          const SizedBox(height: 2),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              titulo,
+              style: const TextStyle(
+                fontSize: 9.5,
+                color: AppColors.textSecondary,
+                fontWeight: FontWeight.w700,
+              ),
+              maxLines: 1,
+            ),
           ),
         ],
       ),

@@ -17,6 +17,7 @@ import 'novedades_helper.dart';
 import 'cobranza_screen.dart';
 import 'autorizacion_credito_dialog.dart';
 import 'app_theme.dart';
+import 'splash_video_screen.dart';
 import 'package:excel/excel.dart' hide Border;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:ota_update/ota_update.dart';
@@ -460,7 +461,7 @@ class SoeApp extends StatelessWidget {
       title: 'SOE Cosméticos',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
-      home: const LoginScreen(),
+      home: const SplashVideoScreen(nextScreen: LoginScreen()),
     );
   }
 }
@@ -1488,21 +1489,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       appBar: AppBar(
         title: Text(esDev ? 'Panel Desarrollador' : 'Panel de Administración'),
         actions: [
-          if (esDev)
-            IconButton(
-              tooltip: 'Configurar WhatsApp del Jefe Aprobador',
-              icon: const Icon(Icons.settings_phone, color: AppColors.secondary),
-              onPressed: () => _mostrarConfiguracionTelefonoJefe(context),
-            ),
           IconButton(
             tooltip: 'Cerrar Sesión',
             icon: const Icon(Icons.logout, color: AppColors.textSecondary),
             onPressed: () => _cerrarSesion(context),
-          ),
-          IconButton(
-            tooltip: 'Salir de la app',
-            icon: const Icon(Icons.power_settings_new, color: AppColors.danger),
-            onPressed: () => confirmarSalidaApp(context),
           ),
         ],
       ),
@@ -1836,39 +1826,95 @@ class _RankingInteractivosScreenState extends State<RankingInteractivosScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Top 10 Rankings', style: TextStyle(fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.amber.shade200,
+        title: const Text('Top 10 Rankings'),
       ),
       body: Column(
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            color: Colors.amber.shade50,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: const BoxDecoration(
+              color: AppColors.surface,
+              border: Border(bottom: BorderSide(color: AppColors.border)),
+            ),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Línea:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                    SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(value: 'Retail', label: Text('Retail (SOE+Kab)')),
-                        ButtonSegment(value: 'Hotelería', label: Text('Hotelería')),
-                      ],
-                      selected: {_segmento},
-                      onSelectionChanged: (v) => setState(() => _segmento = v.first),
-                      style: SegmentedButton.styleFrom(selectedBackgroundColor: Colors.amber.shade700, selectedForegroundColor: Colors.white),
-                    ),
-                  ],
+                const Text(
+                  'LÍNEA COMERCIAL',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.textSecondary, letterSpacing: 0.5),
                 ),
                 const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: AppColors.background,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(9),
+                          onTap: () => setState(() => _segmento = 'Retail'),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: _segmento == 'Retail' ? AppColors.primary : Colors.transparent,
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Text(
+                              'Retail (SOE+Kab)',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: _segmento == 'Retail' ? Colors.white : AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(9),
+                          onTap: () => setState(() => _segmento = 'Hotelería'),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: _segmento == 'Hotelería' ? AppColors.secondary : Colors.transparent,
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Text(
+                              'Hotelería',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: _segmento == 'Hotelería' ? Colors.white : AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Período:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                    const Text('Período:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.textPrimary)),
                     DropdownButton<String>(
                       value: _periodo,
+                      underline: const SizedBox.shrink(),
                       items: const [
                         DropdownMenuItem(value: 'Mes', child: Text('Mes actual')),
                         DropdownMenuItem(value: 'Trimestre', child: Text('Trimestre actual')),
@@ -1884,7 +1930,6 @@ class _RankingInteractivosScreenState extends State<RankingInteractivosScreen> {
               ],
             ),
           ),
-          const Divider(height: 1),
           Expanded(
             child: StreamBuilder<QuerySnapshot>(
               stream: FirebaseFirestore.instance.collection('pedidos').snapshots(),
@@ -3560,60 +3605,70 @@ class _FormularioScreenState extends State<FormularioScreen> {
     }
   }
 
+  Widget _buildAccionVendedorCard({
+    required String titulo,
+    required IconData icono,
+    required Color color,
+    required Color bgColor,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: bgColor,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icono, color: color, size: 20),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  titulo,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     bool esAdminODev = widget.rolUsuario != 'vendedor';
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(esAdminODev ? 'Pedido (${widget.rolUsuario})' : 'Datos del Pedido'),
         actions: [
           IconButton(
-            tooltip: 'Cobranza Diaria y Alertas',
-            icon: const Icon(Icons.payments_outlined, color: AppColors.secondary),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => CobranzaScreen(
-                    codigoUsuario: widget.codigoUsuario,
-                    nombreUsuario: widget.nombreUsuario,
-                    rolUsuario: widget.rolUsuario,
-                  ),
-                ),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: 'Mis Pedidos',
-            icon: const Icon(Icons.receipt_long, color: AppColors.primary),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => GestionPedidosScreen(
-                    codigoUsuario: widget.codigoUsuario,
-                    nombreUsuario: widget.nombreUsuario,
-                    rolUsuario: widget.rolUsuario,
-                  ),
-                ),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: 'Nuevo Pedido / Limpiar',
-            icon: const Icon(Icons.cleaning_services_outlined, color: AppColors.textSecondary),
-            onPressed: _limpiarFormulario,
-          ),
-          IconButton(
             tooltip: 'Cerrar Sesión',
             icon: const Icon(Icons.logout, color: AppColors.textSecondary),
             onPressed: _cerrarSesionVendedor,
-          ),
-          IconButton(
-            tooltip: 'Salir de la app',
-            icon: const Icon(Icons.power_settings_new, color: AppColors.danger),
-            onPressed: () => confirmarSalidaApp(context),
           ),
         ],
       ),
@@ -3645,7 +3700,7 @@ class _FormularioScreenState extends State<FormularioScreen> {
                               widget.nombreUsuario.toUpperCase(),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
-                                fontSize: 13.5,
+                                fontSize: 14,
                                 color: AppColors.textPrimary,
                               ),
                             ),
@@ -3657,31 +3712,60 @@ class _FormularioScreenState extends State<FormularioScreen> {
                           ],
                         ),
                       ),
-                      ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.secondary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        icon: const Icon(Icons.payments_outlined, size: 16),
-                        label: const Text('COBRANZA', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5)),
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => CobranzaScreen(
-                                codigoUsuario: widget.codigoUsuario,
-                                nombreUsuario: widget.nombreUsuario,
-                                rolUsuario: widget.rolUsuario,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
                     ],
                   ),
                 ),
+              ),
+              const SizedBox(height: 12),
+
+              Row(
+                children: [
+                  _buildAccionVendedorCard(
+                    titulo: 'Mis Pedidos',
+                    icono: Icons.receipt_long_outlined,
+                    color: AppColors.primary,
+                    bgColor: AppColors.primarySoft,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => GestionPedidosScreen(
+                            codigoUsuario: widget.codigoUsuario,
+                            nombreUsuario: widget.nombreUsuario,
+                            rolUsuario: widget.rolUsuario,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 10),
+                  _buildAccionVendedorCard(
+                    titulo: 'Cobranza',
+                    icono: Icons.payments_outlined,
+                    color: AppColors.secondary,
+                    bgColor: AppColors.secondarySoft,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => CobranzaScreen(
+                            codigoUsuario: widget.codigoUsuario,
+                            nombreUsuario: widget.nombreUsuario,
+                            rolUsuario: widget.rolUsuario,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(width: 10),
+                  _buildAccionVendedorCard(
+                    titulo: 'Limpiar',
+                    icono: Icons.cleaning_services_outlined,
+                    color: AppColors.textSecondary,
+                    bgColor: AppColors.background,
+                    onTap: _limpiarFormulario,
+                  ),
+                ],
               ),
               const SizedBox(height: 18),
 
