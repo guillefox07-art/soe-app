@@ -18,6 +18,7 @@ import 'cobranza_screen.dart';
 import 'autorizacion_credito_dialog.dart';
 import 'app_theme.dart';
 import 'splash_video_screen.dart';
+import 'estadisticas_pedidos_screen.dart';
 import 'package:excel/excel.dart' hide Border;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:ota_update/ota_update.dart';
@@ -1696,6 +1697,23 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   leading: Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(color: AppColors.secondarySoft, borderRadius: BorderRadius.circular(8)),
+                    child: const Icon(Icons.bar_chart_outlined, color: AppColors.secondary),
+                  ),
+                  title: const Text('Estadísticas de Pedidos', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textPrimary)),
+                  subtitle: const Text('Efectividad, porcentajes y filtro por vendedor', style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  trailing: const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (context) => const EstadisticasPedidosScreen()),
+                    );
+                  },
+                ),
+                const Divider(),
+                ListTile(
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: AppColors.secondarySoft, borderRadius: BorderRadius.circular(8)),
                     child: const Icon(Icons.leaderboard_outlined, color: AppColors.secondary),
                   ),
                   title: const Text('Top Productos (Excel)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.textPrimary)),
@@ -3158,7 +3176,7 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
                 title: Text(data['nombre'] ?? 'Sin nombre', style: const TextStyle(fontWeight: FontWeight.bold)),
                 subtitle: Text('Código: ${data['usuario']} | Rol: $rol'),
                 trailing: IconButton(
-                  icon: const Icon(Icons.edit, color: Colors.pink),
+                  icon: const Icon(Icons.edit, color: AppColors.primary),
                   tooltip: 'Editar Datos',
                   onPressed: () => _mostrarEdicionUsuario(doc),
                 ),
@@ -3166,12 +3184,6 @@ class _GestionUsuariosScreenState extends State<GestionUsuariosScreen> {
             },
           );
         },
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: Colors.pink,
-        onPressed: _mostrarCrearUsuario,
-        icon: const Icon(Icons.person_add, color: Colors.white),
-        label: const Text('Nuevo Usuario', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
       ),
     );
   }
