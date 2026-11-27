@@ -3785,10 +3785,10 @@ class _FormularioScreenState extends State<FormularioScreen> {
                 decoration: InputDecoration(
                   labelText: 'Nombre del Cliente / Empresa',
                   hintText: 'Toca el botón o escribe aquí...',
-                  prefixIcon: const Icon(Icons.person_search, color: Colors.pink),
+                  prefixIcon: const Icon(Icons.person_search, color: AppColors.primary),
                   suffixIcon: IconButton(
                     tooltip: 'Desplegable de Clientes',
-                    icon: const Icon(Icons.arrow_drop_down_circle, color: Colors.pink, size: 28),
+                    icon: const Icon(Icons.arrow_drop_down_circle, color: AppColors.primary, size: 28),
                     onPressed: _mostrarSelectorClientesModal,
                   ),
                   border: const OutlineInputBorder(),
@@ -3807,7 +3807,7 @@ class _FormularioScreenState extends State<FormularioScreen> {
                 decoration: const InputDecoration(
                   labelText: 'RIF / Cédula del Cliente',
                   hintText: 'Ej: J-12345678 o V-12345678',
-                  prefixIcon: Icon(Icons.credit_card, color: Colors.pink),
+                  prefixIcon: Icon(Icons.credit_card, color: AppColors.primary),
                   border: OutlineInputBorder(),
                 ),
                 validator: (v) => v!.isEmpty ? 'El RIF o cédula es obligatorio' : null,
@@ -3818,7 +3818,7 @@ class _FormularioScreenState extends State<FormularioScreen> {
                 controller: direccionCtrl,
                 decoration: const InputDecoration(
                   labelText: 'Dirección de Despacho',
-                  prefixIcon: Icon(Icons.location_on_outlined, color: Colors.pink),
+                  prefixIcon: Icon(Icons.location_on_outlined, color: AppColors.primary),
                   border: OutlineInputBorder(),
                 ),
                 maxLines: 2,
@@ -3830,45 +3830,61 @@ class _FormularioScreenState extends State<FormularioScreen> {
                 controller: observacionesCtrl,
                 decoration: const InputDecoration(
                   labelText: 'Observaciones de Despacho',
-                  prefixIcon: Icon(Icons.note_alt_outlined, color: Colors.pink),
+                  prefixIcon: Icon(Icons.note_alt_outlined, color: AppColors.primary),
                   border: OutlineInputBorder(),
                 ),
               ),
 
-              const SizedBox(height: 25),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(backgroundColor: Colors.pink, minimumSize: const Size(double.infinity, 50)),
-                onPressed: _validandoCliente ? null : _procesarYContinuar,
-                child: _validandoCliente
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text('IR AL CATÁLOGO', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
-              ),
-              const SizedBox(height: 10),
-
-              // BOTÓN REGISTRO DE CLIENTES INDEPENDIENTE
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 48),
-                  side: BorderSide(color: Colors.green.shade700, width: 1.5),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                ),
-                icon: Icon(Icons.person_add_alt_1, color: Colors.green.shade700),
-                label: Text(
-                  'REGISTRAR CLIENTE (SIN PEDIDO)',
-                  style: TextStyle(color: Colors.green.shade700, fontWeight: FontWeight.bold, fontSize: 14),
-                ),
-                onPressed: _validandoCliente ? null : _guardarClienteSinPedido,
-              ),
-              const SizedBox(height: 10),
-
-              OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(double.infinity, 45),
-                  side: const BorderSide(color: Colors.pink),
-                ),
-                icon: const Icon(Icons.refresh, color: Colors.pink),
-                label: const Text('LIMPIAR FORMULARIO / NUEVO PEDIDO', style: TextStyle(color: Colors.pink)),
-                onPressed: _limpiarFormulario,
+              const SizedBox(height: 22),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        backgroundColor: AppColors.surface,
+                        foregroundColor: AppColors.secondary,
+                        side: const BorderSide(color: AppColors.secondary, width: 1.4),
+                        minimumSize: const Size(double.infinity, 50),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                      ),
+                      icon: const Icon(Icons.person_add_alt_1_outlined, size: 19),
+                      label: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Agregar sin pedido',
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                        ),
+                      ),
+                      onPressed: _validandoCliente ? null : _guardarClienteSinPedido,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(double.infinity, 50),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                      ),
+                      icon: _validandoCliente
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            )
+                          : const Icon(Icons.shopping_bag_outlined, size: 19),
+                      label: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Ir a catálogo',
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                        ),
+                      ),
+                      onPressed: _validandoCliente ? null : _procesarYContinuar,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
