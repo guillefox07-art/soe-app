@@ -1,6 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
@@ -10,7 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import 'productos.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
+import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'cotejo_pago_dialog.dart';
 import 'novedades_helper.dart';
@@ -2079,7 +2079,9 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
   }
 
   Widget _buildSeccionComprobantePago(DocumentSnapshot doc, Map<String, dynamic> data, BuildContext ctx) {
-    final String? comprobanteUrl = data['comprobanteUrl'] as String?;
+    final bool tieneComprobante =
+        (data['comprobanteBase64'] is String && (data['comprobanteBase64'] as String).isNotEmpty) ||
+        data['comprobanteEnSubcoleccion'] == true;
     final String estadoPago = data['estadoPago']?.toString() ?? '';
     final String motivoRechazo = data['motivoRechazo']?.toString() ?? '';
 
@@ -2143,35 +2145,12 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
               ],
             ),
           ),
-        if (comprobanteUrl != null && comprobanteUrl.isNotEmpty) ...[
-          GestureDetector(
-            onTap: () => mostrarImagenComprobanteAmpliada(ctx, comprobanteUrl),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Image.network(
-                comprobanteUrl,
-                height: 180,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                loadingBuilder: (context, child, loadingProgress) {
-                  if (loadingProgress == null) return child;
-                  return Container(
-                    height: 180,
-                    alignment: Alignment.center,
-                    child: const CircularProgressIndicator(color: Colors.pink),
-                  );
-                },
-                errorBuilder: (context, error, stackTrace) => Container(
-                  height: 100,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(10)),
-                  child: const Text('Error al cargar imagen', style: TextStyle(color: Colors.grey)),
-                ),
-              ),
-            ),
+        if (tieneComprobante) ...[
+          ComprobanteImagenPreview(
+            docId: doc.id,
+            data: data,
+            height: 180,
           ),
-          const SizedBox(height: 4),
-          const Text('Toca la imagen para ampliar', style: TextStyle(fontSize: 11, color: Colors.grey, fontStyle: FontStyle.italic)),
           const SizedBox(height: 8),
         ],
         if (estadoPago != 'pagado')
@@ -2183,7 +2162,7 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
             ),
             icon: const Icon(Icons.camera_alt, color: Colors.white, size: 20),
             label: Text(
-              comprobanteUrl != null ? 'Reenviar capture de pago' : 'Subir capture de pago',
+              tieneComprobante ? 'Reenviar capture de pago' : 'Subir capture de pago',
               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
             ),
             onPressed: () => _subirComprobantePago(doc.id, ctx),
@@ -2195,34 +2174,58 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
   Future<void> _subirComprobantePago(String docId, BuildContext ctx) async {
     try {
       final picker = ImagePicker();
-      final XFile? imagen = await picker.pickImage(source: ImageSource.gallery, imageQuality: 75);
+      final XFile? imagen = await picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 800,
+        imageQuality: 65,
+      );
 
       if (imagen == null) return;
       if (!ctx.mounted) return;
 
       ScaffoldMessenger.of(ctx).showSnackBar(
-        const SnackBar(content: Text('Subiendo comprobante de pago...'), backgroundColor: Colors.indigo),
+        const SnackBar(content: Text('Procesando y guardando comprobante...'), backgroundColor: Colors.indigo),
       );
 
-      final String nombreArchivo = '${docId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final ref = FirebaseStorage.instance.ref().child('comprobantes_pago/$nombreArchivo');
+      final Uint8List rawBytes = await imagen.readAsBytes();
+      Uint8List compressedBytes = rawBytes;
 
-      UploadTask uploadTask;
-      if (kIsWeb) {
-        final bytes = await imagen.readAsBytes();
-        uploadTask = ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
-      } else {
-        uploadTask = ref.putFile(File(imagen.path));
+      final img.Image? decoded = img.decodeImage(rawBytes);
+      if (decoded != null) {
+        final img.Image resized = decoded.width > 800
+            ? img.copyResize(decoded, width: 800)
+            : decoded;
+        compressedBytes = Uint8List.fromList(img.encodeJpg(resized, quality: 65));
       }
 
-      final snapshot = await uploadTask;
-      final String downloadUrl = await snapshot.ref.getDownloadURL();
+      final String base64Str = base64Encode(compressedBytes);
+      const int maxDirectBytes = 500 * 1024; // 500 KB
 
-      await FirebaseFirestore.instance.collection('pedidos').doc(docId).update({
-        'comprobanteUrl': downloadUrl,
-        'estadoPago': 'en_revision',
-        'fechaComprobante': FieldValue.serverTimestamp(),
-      });
+      if (base64Str.length <= maxDirectBytes) {
+        await FirebaseFirestore.instance.collection('pedidos').doc(docId).update({
+          'comprobanteBase64': base64Str,
+          'comprobanteEnSubcoleccion': false,
+          'estadoPago': 'en_revision',
+          'fechaComprobante': FieldValue.serverTimestamp(),
+        });
+      } else {
+        await FirebaseFirestore.instance
+            .collection('pedidos')
+            .doc(docId)
+            .collection('comprobantes')
+            .doc('actual')
+            .set({
+          'comprobanteBase64': base64Str,
+          'fechaComprobante': FieldValue.serverTimestamp(),
+        });
+
+        await FirebaseFirestore.instance.collection('pedidos').doc(docId).update({
+          'comprobanteBase64': FieldValue.delete(),
+          'comprobanteEnSubcoleccion': true,
+          'estadoPago': 'en_revision',
+          'fechaComprobante': FieldValue.serverTimestamp(),
+        });
+      }
 
       if (ctx.mounted) {
         Navigator.pop(ctx);
@@ -2237,7 +2240,7 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
     } catch (e) {
       if (ctx.mounted) {
         ScaffoldMessenger.of(ctx).showSnackBar(
-          SnackBar(content: Text('Error al subir comprobante: $e'), backgroundColor: Colors.red),
+          SnackBar(content: Text('Error al guardar comprobante: $e'), backgroundColor: Colors.red),
         );
       }
     }

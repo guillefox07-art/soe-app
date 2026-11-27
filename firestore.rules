@@ -93,6 +93,11 @@ service cloud.firestore {
     match /pedidos/{pedidoId} {
       allow read, create, update: if true;
       allow delete: if esDesarrolladorAutorizado();
+
+      match /comprobantes/{compId} {
+        allow read, create, update: if true;
+        allow delete: if esDesarrolladorAutorizado();
+      }
     }
 
     // =========================================================================
