@@ -6,12 +6,7 @@ import 'package:flutter/material.dart';
 /// Limpia prefijos `data:image/...;base64,`, saltos de línea y espacios
 /// antes de decodificar con `base64Decode`.
 String limpiarBase64(String raw) {
-  String limpio = raw.trim();
-  final int commaIndex = limpio.indexOf(',');
-  if (limpio.startsWith('data:') && commaIndex != -1) {
-    limpio = limpio.substring(commaIndex + 1);
-  }
-  limpio = limpio.replaceAll(RegExp(r'\s+'), '');
+  final String limpio = raw.trim().split(',').last.replaceAll(RegExp(r'\s+'), '');
   return base64.normalize(limpio);
 }
 
