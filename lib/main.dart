@@ -1130,6 +1130,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   StreamSubscription? _pedidosSub;
   StreamSubscription? _cotejoPagosSub;
   bool _dialogoCotejoAbierto = false;
+  final Set<String> _pedidosPospuestos = {};
+  List<QueryDocumentSnapshot> _docsEnRevision = [];
 
   @override
   void initState() {
@@ -1158,19 +1160,40 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         .collection('pedidos')
         .where('estadoPago', isEqualTo: 'en_revision')
         .snapshots()
-        .listen((snapshot) async {
-      if (!mounted || _dialogoCotejoAbierto || snapshot.docs.isEmpty) return;
-
-      _dialogoCotejoAbierto = true;
-      try {
-        await CotejoPagoDialog.mostrar(
-          context: context,
-          docPedido: snapshot.docs.first,
-        );
-      } finally {
-        _dialogoCotejoAbierto = false;
-      }
+        .listen((snapshot) {
+      if (!mounted) return;
+      _docsEnRevision = snapshot.docs;
+      _mostrarSiguienteCotejoPendiente();
     });
+  }
+
+  Future<void> _mostrarSiguienteCotejoPendiente() async {
+    if (!mounted || _dialogoCotejoAbierto) return;
+
+    QueryDocumentSnapshot? siguiente;
+    for (final doc in _docsEnRevision) {
+      if (!_pedidosPospuestos.contains(doc.id)) {
+        siguiente = doc;
+        break;
+      }
+    }
+    if (siguiente == null) return;
+
+    _dialogoCotejoAbierto = true;
+    try {
+      final bool pospuesto = await CotejoPagoDialog.mostrar(
+        context: context,
+        docPedido: siguiente,
+      );
+      if (pospuesto) {
+        _pedidosPospuestos.add(siguiente.id);
+      }
+    } finally {
+      _dialogoCotejoAbierto = false;
+      if (mounted) {
+        Future.microtask(_mostrarSiguienteCotejoPendiente);
+      }
+    }
   }
 
   void _iniciarListenerNotificacionesAdmin() {
@@ -2080,8 +2103,9 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
 
   Widget _buildSeccionComprobantePago(DocumentSnapshot doc, Map<String, dynamic> data, BuildContext ctx) {
     final bool tieneComprobante =
-        (data['comprobanteBase64'] is String && (data['comprobanteBase64'] as String).isNotEmpty) ||
-        data['comprobanteEnSubcoleccion'] == true;
+        (data['comprobanteBase64'] is String && (data['comprobanteBase64'] as String).trim().isNotEmpty) ||
+        data['comprobanteEnSubcoleccion'] == true ||
+        (data['comprobanteUrl'] is String && (data['comprobanteUrl'] as String).trim().isNotEmpty);
     final String estadoPago = data['estadoPago']?.toString() ?? '';
     final String motivoRechazo = data['motivoRechazo']?.toString() ?? '';
 
@@ -2196,15 +2220,23 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
             ? img.copyResize(decoded, width: 800)
             : decoded;
         compressedBytes = Uint8List.fromList(img.encodeJpg(resized, quality: 65));
+
+        if (compressedBytes.length > 520 * 1024) {
+          final img.Image smaller = resized.width > 600
+              ? img.copyResize(resized, width: 600)
+              : resized;
+          compressedBytes = Uint8List.fromList(img.encodeJpg(smaller, quality: 45));
+        }
       }
 
-      final String base64Str = base64Encode(compressedBytes);
+      final String base64Str = limpiarBase64(base64Encode(compressedBytes));
       const int maxDirectBytes = 500 * 1024; // 500 KB
 
       if (base64Str.length <= maxDirectBytes) {
         await FirebaseFirestore.instance.collection('pedidos').doc(docId).update({
           'comprobanteBase64': base64Str,
           'comprobanteEnSubcoleccion': false,
+          'comprobanteUrl': FieldValue.delete(),
           'estadoPago': 'en_revision',
           'fechaComprobante': FieldValue.serverTimestamp(),
         });
@@ -2222,6 +2254,7 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
         await FirebaseFirestore.instance.collection('pedidos').doc(docId).update({
           'comprobanteBase64': FieldValue.delete(),
           'comprobanteEnSubcoleccion': true,
+          'comprobanteUrl': FieldValue.delete(),
           'estadoPago': 'en_revision',
           'fechaComprobante': FieldValue.serverTimestamp(),
         });

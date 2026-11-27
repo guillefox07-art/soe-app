@@ -3,15 +3,27 @@ import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-/// Obtiene el string Base64 del comprobante desde el documento del pedido
+/// Limpia prefijos `data:image/...;base64,`, saltos de línea y espacios
+/// antes de decodificar con `base64Decode`.
+String limpiarBase64(String raw) {
+  String limpio = raw.trim();
+  final int commaIndex = limpio.indexOf(',');
+  if (limpio.startsWith('data:') && commaIndex != -1) {
+    limpio = limpio.substring(commaIndex + 1);
+  }
+  limpio = limpio.replaceAll(RegExp(r'\s+'), '');
+  return base64.normalize(limpio);
+}
+
+/// Obtiene el string Base64 limpio del comprobante desde el documento del pedido
 /// o desde la subcolección vinculada `pedidos/{docId}/comprobantes/actual`.
 Future<String?> cargarComprobanteBase64(
   String docId,
   Map<String, dynamic> data,
 ) async {
   final String? directo = data['comprobanteBase64'] as String?;
-  if (directo != null && directo.isNotEmpty) {
-    return directo;
+  if (directo != null && directo.trim().isNotEmpty) {
+    return limpiarBase64(directo);
   }
   if (data['comprobanteEnSubcoleccion'] == true) {
     final subDoc = await FirebaseFirestore.instance
@@ -22,19 +34,23 @@ Future<String?> cargarComprobanteBase64(
         .get();
     if (subDoc.exists && subDoc.data() != null) {
       final String? subBase64 = subDoc.data()!['comprobanteBase64'] as String?;
-      if (subBase64 != null && subBase64.isNotEmpty) {
-        return subBase64;
+      if (subBase64 != null && subBase64.trim().isNotEmpty) {
+        return limpiarBase64(subBase64);
       }
     }
   }
   return null;
 }
 
-void mostrarImagenComprobanteAmpliada(BuildContext context, Uint8List bytes) {
+void mostrarImagenComprobanteAmpliada(
+  BuildContext context, {
+  Uint8List? bytes,
+  String? imageUrl,
+}) {
   showDialog(
     context: context,
     builder: (ctx) => Dialog(
-      backgroundColor: Colors.black,
+      backgroundColor: Colors.grey.shade900,
       insetPadding: const EdgeInsets.all(10),
       child: Stack(
         children: [
@@ -43,16 +59,47 @@ void mostrarImagenComprobanteAmpliada(BuildContext context, Uint8List bytes) {
               panEnabled: true,
               minScale: 0.5,
               maxScale: 4.0,
-              child: Image.memory(
-                bytes,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) => const Center(
-                  child: Text(
-                    'No se pudo cargar la imagen',
-                    style: TextStyle(color: Colors.white),
-                  ),
-                ),
-              ),
+              child: bytes != null
+                  ? Image.memory(
+                      bytes,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) => const Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.broken_image, color: Colors.white70, size: 48),
+                            SizedBox(height: 8),
+                            Text(
+                              'No se pudo decodificar la imagen',
+                              style: TextStyle(color: Colors.white),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : Image.network(
+                      imageUrl ?? '',
+                      fit: BoxFit.contain,
+                      loadingBuilder: (context, child, loadingProgress) {
+                        if (loadingProgress == null) return child;
+                        return const Center(
+                          child: CircularProgressIndicator(color: Colors.white),
+                        );
+                      },
+                      errorBuilder: (context, error, stackTrace) => const Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.broken_image, color: Colors.white70, size: 48),
+                            SizedBox(height: 8),
+                            Text(
+                              'No se pudo cargar la imagen',
+                              style: TextStyle(color: Colors.white),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
             ),
           ),
           Positioned(
@@ -81,13 +128,40 @@ class ComprobanteImagenPreview extends StatelessWidget {
     this.height = 180,
   });
 
+  Widget _buildErrorBox(String mensaje) {
+    return Container(
+      height: 110,
+      width: double.infinity,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade200,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.broken_image_outlined, color: Colors.grey.shade600, size: 28),
+          const SizedBox(height: 6),
+          Text(
+            mensaje,
+            style: TextStyle(color: Colors.grey.shade700, fontSize: 12),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final bool tieneComprobante =
-        (data['comprobanteBase64'] is String && (data['comprobanteBase64'] as String).isNotEmpty) ||
+    final bool tieneBase64 =
+        (data['comprobanteBase64'] is String && (data['comprobanteBase64'] as String).trim().isNotEmpty) ||
         data['comprobanteEnSubcoleccion'] == true;
+    final String comprobanteUrl = (data['comprobanteUrl'] ?? '').toString().trim();
 
-    if (!tieneComprobante) {
+    if (!tieneBase64 && comprobanteUrl.isEmpty) {
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
@@ -98,6 +172,44 @@ class ComprobanteImagenPreview extends StatelessWidget {
           'No se encontró imagen de comprobante.',
           style: TextStyle(color: Colors.grey),
         ),
+      );
+    }
+
+    if (!tieneBase64 && comprobanteUrl.isNotEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GestureDetector(
+            onTap: () => mostrarImagenComprobanteAmpliada(context, imageUrl: comprobanteUrl),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                color: Colors.grey.shade100,
+                child: Image.network(
+                  comprobanteUrl,
+                  height: height,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  loadingBuilder: (context, child, loadingProgress) {
+                    if (loadingProgress == null) return child;
+                    return Container(
+                      height: height,
+                      alignment: Alignment.center,
+                      child: const CircularProgressIndicator(color: Colors.pink),
+                    );
+                  },
+                  errorBuilder: (context, error, stackTrace) =>
+                      _buildErrorBox('No se pudo cargar la captura desde la URL'),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Toca la imagen para ampliar',
+            style: TextStyle(fontSize: 11, color: Colors.grey, fontStyle: FontStyle.italic),
+          ),
+        ],
       );
     }
 
@@ -114,52 +226,51 @@ class ComprobanteImagenPreview extends StatelessWidget {
 
         final base64Str = snapshot.data;
         if (base64Str == null || base64Str.isEmpty) {
-          return Container(
-            height: 100,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade200,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Text('No se pudo cargar la captura', style: TextStyle(color: Colors.grey)),
-          );
+          if (comprobanteUrl.isNotEmpty) {
+            return GestureDetector(
+              onTap: () => mostrarImagenComprobanteAmpliada(context, imageUrl: comprobanteUrl),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.network(
+                  comprobanteUrl,
+                  height: height,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) =>
+                      _buildErrorBox('No se pudo cargar la captura'),
+                ),
+              ),
+            );
+          }
+          return _buildErrorBox('No se pudo cargar la captura');
         }
 
         Uint8List bytes;
         try {
-          bytes = base64Decode(base64Str);
+          bytes = base64Decode(limpiarBase64(base64Str));
+          if (bytes.isEmpty) {
+            return _buildErrorBox('La imagen del comprobante está vacía');
+          }
         } catch (_) {
-          return Container(
-            height: 100,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: Colors.grey.shade200,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Text('Formato de imagen inválido', style: TextStyle(color: Colors.grey)),
-          );
+          return _buildErrorBox('Formato de imagen Base64 inválido');
         }
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             GestureDetector(
-              onTap: () => mostrarImagenComprobanteAmpliada(context, bytes),
+              onTap: () => mostrarImagenComprobanteAmpliada(context, bytes: bytes),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: Image.memory(
-                  bytes,
-                  height: height,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Container(
-                    height: 100,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade200,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Text('Error al mostrar imagen', style: TextStyle(color: Colors.grey)),
+                child: Container(
+                  color: Colors.grey.shade100,
+                  child: Image.memory(
+                    bytes,
+                    height: height,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) =>
+                        _buildErrorBox('Error al renderizar la imagen del comprobante'),
                   ),
                 ),
               ),
@@ -178,7 +289,8 @@ class ComprobanteImagenPreview extends StatelessWidget {
 
 class CotejoPagoDialog {
   /// Muestra el AlertDialog de cotejo para un pedido con estadoPago == 'en_revision'.
-  static Future<void> mostrar({
+  /// Retorna `true` si el administrador pulsó 'Revisar más tarde', `false` en otro caso.
+  static Future<bool> mostrar({
     required BuildContext context,
     required DocumentSnapshot docPedido,
   }) async {
@@ -189,7 +301,7 @@ class CotejoPagoDialog {
     final String vendedor = data['vendedor']?.toString() ?? 'N/A';
     final double total = (data['total_pagar'] as num?)?.toDouble() ?? 0.0;
 
-    await showDialog(
+    final bool? pospuesto = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
@@ -236,9 +348,14 @@ class CotejoPagoDialog {
         ),
         actions: [
           TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.grey.shade700),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Revisar más tarde'),
+          ),
+          TextButton(
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             onPressed: () async {
-              Navigator.pop(ctx);
+              Navigator.pop(ctx, false);
               await _mostrarDialogoMotivoRechazo(context, docPedido.id, numPedido);
             },
             child: const Text('Rechazar', style: TextStyle(fontWeight: FontWeight.bold)),
@@ -258,7 +375,7 @@ class CotejoPagoDialog {
                 'estadoPago': 'pagado',
                 'fechaConfirmacionPago': FieldValue.serverTimestamp(),
               });
-              if (ctx.mounted) Navigator.pop(ctx);
+              if (ctx.mounted) Navigator.pop(ctx, false);
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
@@ -273,6 +390,8 @@ class CotejoPagoDialog {
         ],
       ),
     );
+
+    return pospuesto == true;
   }
 
   static Future<void> _mostrarDialogoMotivoRechazo(
