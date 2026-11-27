@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
@@ -9,6 +10,10 @@ import 'package:share_plus/share_plus.dart';
 import 'productos.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:image_picker/image_picker.dart';
+import 'cotejo_pago_dialog.dart';
+import 'novedades_helper.dart';
 import 'package:excel/excel.dart' hide Border;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:ota_update/ota_update.dart';
@@ -1123,17 +1128,49 @@ class AdminDashboardScreen extends StatefulWidget {
 
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   StreamSubscription? _pedidosSub;
+  StreamSubscription? _cotejoPagosSub;
+  bool _dialogoCotejoAbierto = false;
 
   @override
   void initState() {
     super.initState();
     _iniciarListenerNotificacionesAdmin();
+    _iniciarListenerCotejoPagosAdmin();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      NovedadesHelper.verificarYMostrarNovedades(
+        context: context,
+        isMounted: () => mounted,
+      );
+    });
   }
 
   @override
   void dispose() {
     _pedidosSub?.cancel();
+    _cotejoPagosSub?.cancel();
     super.dispose();
+  }
+
+  void _iniciarListenerCotejoPagosAdmin() {
+    if (widget.rolUsuario.trim().toLowerCase() != 'admin') return;
+
+    _cotejoPagosSub = FirebaseFirestore.instance
+        .collection('pedidos')
+        .where('estadoPago', isEqualTo: 'en_revision')
+        .snapshots()
+        .listen((snapshot) async {
+      if (!mounted || _dialogoCotejoAbierto || snapshot.docs.isEmpty) return;
+
+      _dialogoCotejoAbierto = true;
+      try {
+        await CotejoPagoDialog.mostrar(
+          context: context,
+          docPedido: snapshot.docs.first,
+        );
+      } finally {
+        _dialogoCotejoAbierto = false;
+      }
+    });
   }
 
   void _iniciarListenerNotificacionesAdmin() {
@@ -2016,6 +2053,9 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
               ),
               const SizedBox(height: 16),
 
+              _buildSeccionComprobantePago(doc, data, ctx),
+              const SizedBox(height: 8),
+
               if (puedeEditar) ...[
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(backgroundColor: Colors.orange.shade800, minimumSize: const Size(double.infinity, 45)),
@@ -2036,6 +2076,171 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildSeccionComprobantePago(DocumentSnapshot doc, Map<String, dynamic> data, BuildContext ctx) {
+    final String? comprobanteUrl = data['comprobanteUrl'] as String?;
+    final String estadoPago = data['estadoPago']?.toString() ?? '';
+    final String motivoRechazo = data['motivoRechazo']?.toString() ?? '';
+
+    Color colorEstadoPago = Colors.grey;
+    String textoEstadoPago = 'Sin comprobante';
+    IconData iconoEstadoPago = Icons.upload_file;
+
+    if (estadoPago == 'en_revision') {
+      colorEstadoPago = Colors.orange;
+      textoEstadoPago = '⏳ En revisión';
+      iconoEstadoPago = Icons.hourglass_top;
+    } else if (estadoPago == 'pagado') {
+      colorEstadoPago = Colors.green;
+      textoEstadoPago = '✅ Pago confirmado';
+      iconoEstadoPago = Icons.check_circle;
+    } else if (estadoPago == 'rechazado') {
+      colorEstadoPago = Colors.red;
+      textoEstadoPago = '❌ Rechazado';
+      iconoEstadoPago = Icons.cancel;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('COMPROBANTE DE PAGO:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+        const SizedBox(height: 8),
+        if (estadoPago.isNotEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            margin: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              color: colorEstadoPago.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: colorEstadoPago),
+            ),
+            child: Row(
+              children: [
+                Icon(iconoEstadoPago, size: 18, color: colorEstadoPago),
+                const SizedBox(width: 8),
+                Text(textoEstadoPago, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: colorEstadoPago)),
+              ],
+            ),
+          ),
+        if (estadoPago == 'rechazado' && motivoRechazo.isNotEmpty)
+          Container(
+            padding: const EdgeInsets.all(10),
+            margin: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              color: Colors.red.shade50,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.red.shade200),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.info_outline, size: 16, color: Colors.red),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('Motivo: $motivoRechazo', style: const TextStyle(fontSize: 12, color: Colors.red)),
+                ),
+              ],
+            ),
+          ),
+        if (comprobanteUrl != null && comprobanteUrl.isNotEmpty) ...[
+          GestureDetector(
+            onTap: () => mostrarImagenComprobanteAmpliada(ctx, comprobanteUrl),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: Image.network(
+                comprobanteUrl,
+                height: 180,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                loadingBuilder: (context, child, loadingProgress) {
+                  if (loadingProgress == null) return child;
+                  return Container(
+                    height: 180,
+                    alignment: Alignment.center,
+                    child: const CircularProgressIndicator(color: Colors.pink),
+                  );
+                },
+                errorBuilder: (context, error, stackTrace) => Container(
+                  height: 100,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(10)),
+                  child: const Text('Error al cargar imagen', style: TextStyle(color: Colors.grey)),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text('Toca la imagen para ampliar', style: TextStyle(fontSize: 11, color: Colors.grey, fontStyle: FontStyle.italic)),
+          const SizedBox(height: 8),
+        ],
+        if (estadoPago != 'pagado')
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.indigo.shade700,
+              minimumSize: const Size(double.infinity, 44),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            icon: const Icon(Icons.camera_alt, color: Colors.white, size: 20),
+            label: Text(
+              comprobanteUrl != null ? 'Reenviar capture de pago' : 'Subir capture de pago',
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+            ),
+            onPressed: () => _subirComprobantePago(doc.id, ctx),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _subirComprobantePago(String docId, BuildContext ctx) async {
+    try {
+      final picker = ImagePicker();
+      final XFile? imagen = await picker.pickImage(source: ImageSource.gallery, imageQuality: 75);
+
+      if (imagen == null) return;
+      if (!ctx.mounted) return;
+
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        const SnackBar(content: Text('Subiendo comprobante de pago...'), backgroundColor: Colors.indigo),
+      );
+
+      final String nombreArchivo = '${docId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final ref = FirebaseStorage.instance.ref().child('comprobantes_pago/$nombreArchivo');
+
+      UploadTask uploadTask;
+      if (kIsWeb) {
+        final bytes = await imagen.readAsBytes();
+        uploadTask = ref.putData(bytes, SettableMetadata(contentType: 'image/jpeg'));
+      } else {
+        uploadTask = ref.putFile(File(imagen.path));
+      }
+
+      final snapshot = await uploadTask;
+      final String downloadUrl = await snapshot.ref.getDownloadURL();
+
+      await FirebaseFirestore.instance.collection('pedidos').doc(docId).update({
+        'comprobanteUrl': downloadUrl,
+        'estadoPago': 'en_revision',
+        'fechaComprobante': FieldValue.serverTimestamp(),
+      });
+
+      if (ctx.mounted) {
+        Navigator.pop(ctx);
+        ScaffoldMessenger.of(ctx).showSnackBar(
+          const SnackBar(
+            content: Text('✅ Comprobante enviado. Administración lo revisará en breve.'),
+            backgroundColor: Colors.green,
+            duration: Duration(seconds: 4),
+          ),
+        );
+      }
+    } catch (e) {
+      if (ctx.mounted) {
+        ScaffoldMessenger.of(ctx).showSnackBar(
+          SnackBar(content: Text('Error al subir comprobante: $e'), backgroundColor: Colors.red),
+        );
+      }
+    }
   }
 
   @override
@@ -2684,6 +2889,12 @@ class _FormularioScreenState extends State<FormularioScreen> {
   void initState() {
     super.initState();
     _cargarClientesParaAutocompletado();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      NovedadesHelper.verificarYMostrarNovedades(
+        context: context,
+        isMounted: () => mounted,
+      );
+    });
   }
 
   @override

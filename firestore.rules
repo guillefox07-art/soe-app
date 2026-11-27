@@ -1,0 +1,120 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // FUNCIONES DE VERIFICACIÓN DE SEGURIDAD Y ROLES
+    // =========================================================================
+
+    // Verifica si la solicitud proviene de un usuario autenticado
+    function esAutenticado() {
+      return request.auth != null;
+    }
+
+    // UIDs de Desarrollador y Administrador Autorizados
+    // Reemplaza o complementa con el UID exacto de Firebase Auth
+    function esDesarrolladorAutorizado() {
+      return esAutenticado() && (
+        request.auth.uid in [
+          'guillefox',
+          'guillefox_dev_uid',
+          'ADMIN_MASTER_UID'
+        ] ||
+        request.auth.token.role == 'desarrollador' ||
+        request.auth.token.role == 'admin' ||
+        request.auth.token.admin == true ||
+        request.auth.token.developer == true
+      );
+    }
+
+    // =========================================================================
+    // COLECCIÓN: CONFIGURACIÓN GENERAL ('configuracion/app')
+    // Contiene: 'telefono_jefe', 'version_minima', 'bloqueo_general'
+    // =========================================================================
+    match /configuracion/app {
+      // Lectura permitida para que la app y los módulos consulten la configuración en tiempo real
+      allow read: if true;
+
+      // 🛡️ RESTRICCIÓN DE SEGURIDAD PARA TELÉFONO GERENCIAL / CONTROL APP:
+      // Permite escritura (creación y actualización) validando que el campo
+      // 'telefono_jefe_modificado_por' contenga 'gfox' o 'DESARROLLADOR'
+      // (sin exigir request.auth != null ya que la app utiliza autenticación personalizada contra 'usuarios')
+      allow create, update: if (
+        request.resource.data.telefono_jefe_modificado_por is string &&
+        (
+          request.resource.data.telefono_jefe_modificado_por.matches('.*gfox.*') ||
+          request.resource.data.telefono_jefe_modificado_por.matches('.*GFOX.*') ||
+          request.resource.data.telefono_jefe_modificado_por.matches('.*DESARROLLADOR.*') ||
+          request.resource.data.telefono_jefe_modificado_por.matches('.*desarrollador.*') ||
+          request.resource.data.telefono_jefe_modificado_por.matches('.*Desarrollador.*') ||
+          request.resource.data.telefono_jefe_modificado_por.matches('.*guillefox.*') ||
+          request.resource.data.telefono_jefe_modificado_por.matches('.*GUILLEFOX.*')
+        )
+      ) || esDesarrolladorAutorizado();
+
+      allow delete: if esDesarrolladorAutorizado();
+    }
+
+    match /configuracion/{docId} {
+      allow read: if true;
+      allow write: if esDesarrolladorAutorizado();
+    }
+
+    // =========================================================================
+    // COLECCIÓN: SOLICITUDES DE AUTORIZACIÓN DE CRÉDITO POR EXCEPCIÓN
+    // =========================================================================
+    match /solicitudes_autorizacion/{tokenId} {
+      // Lectura permitida para la SOE App y para el panel web ligero (aprobar.html)
+      allow read: if true;
+
+      // Creación permitida para registrar solicitudes desde la app
+      allow create: if true;
+
+      // Actualización permitida para que el jefe apruebe/rechace desde la web o app,
+      // y para que la app marque el token como usado
+      allow update: if true;
+
+      // Eliminación restringida a administradores
+      allow delete: if esDesarrolladorAutorizado();
+    }
+
+    // =========================================================================
+    // COLECCIÓN: PEDIDOS
+    // =========================================================================
+    match /pedidos/{pedidoId} {
+      allow read, create, update: if true;
+      allow delete: if esDesarrolladorAutorizado();
+    }
+
+    // =========================================================================
+    // COLECCIÓN: CLIENTES
+    // =========================================================================
+    match /clientes/{clienteId} {
+      allow read, write: if true;
+    }
+
+    // =========================================================================
+    // COLECCIÓN: USUARIOS (AGENTES Y ACCESOS)
+    // =========================================================================
+    match /usuarios/{usuarioId} {
+      allow read: if true;
+      allow write: if esDesarrolladorAutorizado();
+    }
+
+    // =========================================================================
+    // COLECCIÓN: AUDITORÍA LEGAL (INMUTABLE)
+    // =========================================================================
+    match /auditoria_legal/{docId} {
+      allow read, create: if true;
+      allow update, delete: if false; // Los registros de auditoría no pueden alterarse
+    }
+
+    // =========================================================================
+    // COLECCIÓN: CONTADORES ATÓMICOS
+    // =========================================================================
+    match /contadores/{contadorId} {
+      allow read, write: if true;
+    }
+  }
+}

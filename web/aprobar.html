@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Autorización de Crédito - SOE Cosméticos</title>
+  <link rel="icon" type="image/png" href="favicon.png"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Segoe+UI:wght@400;600;700;800&display=swap" rel="stylesheet">
+  
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+    body {
+      background-color: #f7f8fa;
+      color: #2c3e50;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+    }
+    .container {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 20px;
+      padding-top: 10px;
+    }
+    .header .logo {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 58px;
+      height: 58px;
+      background: linear-gradient(135deg, #E91E63, #C2185B);
+      color: white;
+      border-radius: 16px;
+      font-size: 28px;
+      font-weight: 800;
+      box-shadow: 0 4px 14px rgba(233, 30, 99, 0.35);
+      margin-bottom: 10px;
+    }
+    .header h1 {
+      font-size: 20px;
+      font-weight: 800;
+      color: #880E4F;
+      letter-spacing: -0.5px;
+    }
+    .header p {
+      font-size: 13px;
+      color: #7f8c8d;
+      margin-top: 2px;
+    }
+    .card {
+      background: #ffffff;
+      border-radius: 18px;
+      padding: 22px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.06);
+      border: 1px solid #ebeef2;
+      margin-bottom: 16px;
+    }
+    .token-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #FCE4EC;
+      color: #C2185B;
+      padding: 6px 14px;
+      border-radius: 20px;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.8px;
+      margin-bottom: 14px;
+    }
+    .status-banner {
+      padding: 12px 16px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .status-pendiente {
+      background: #FFF8E1;
+      color: #F57F17;
+      border: 1px solid #FFE082;
+    }
+    .status-aprobado {
+      background: #E8F5E9;
+      color: #2E7D32;
+      border: 1px solid #A5D6A7;
+    }
+    .status-rechazado {
+      background: #FFEBEE;
+      color: #C62828;
+      border: 1px solid #FFCDD2;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      color: #95a5a6;
+      letter-spacing: 0.6px;
+      margin-bottom: 8px;
+    }
+    .info-group {
+      margin-bottom: 16px;
+    }
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+      font-size: 14px;
+    }
+    .info-label {
+      color: #7f8c8d;
+    }
+    .info-val {
+      font-weight: 600;
+      color: #2c3e50;
+      text-align: right;
+    }
+    .debt-box {
+      background: #FFF3E0;
+      border: 1px solid #FFE0B2;
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    .debt-box .total {
+      font-size: 24px;
+      font-weight: 900;
+      color: #E65100;
+    }
+    .debt-orders-list {
+      margin-top: 10px;
+      border-top: 1px dashed #FFCC80;
+      padding-top: 8px;
+    }
+    .order-item {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      padding: 4px 0;
+      color: #6d4c41;
+    }
+    .order-item .badge {
+      font-weight: bold;
+      color: #d84315;
+    }
+    .btn {
+      width: 100%;
+      padding: 15px;
+      border: none;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+      margin-bottom: 10px;
+    }
+    .btn-approve {
+      background: linear-gradient(135deg, #2E7D32, #43A047);
+      color: white;
+      box-shadow: 0 4px 14px rgba(46, 125, 50, 0.35);
+    }
+    .btn-approve:active {
+      transform: scale(0.98);
+      background: #2E7D32;
+    }
+    .btn-reject {
+      background: #ffffff;
+      color: #C62828;
+      border: 2px solid #EF5350;
+    }
+    .btn-reject:active {
+      transform: scale(0.98);
+      background: #FFEBEE;
+    }
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+    .input-nota {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ced6e0;
+      border-radius: 10px;
+      font-size: 13px;
+      margin-bottom: 16px;
+      outline: none;
+      transition: border 0.2s;
+    }
+    .input-nota:focus {
+      border-color: #E91E63;
+    }
+    .loading-spinner {
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 3px solid rgba(255,255,255,0.3);
+      border-radius: 50%;
+      border-top-color: white;
+      animation: spin 1s ease-in-out infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .search-card {
+      text-align: center;
+      padding: 24px;
+    }
+    .footer {
+      text-align: center;
+      font-size: 11px;
+      color: #a4b0be;
+      margin-top: 16px;
+    }
+  </style>
+
+  <!-- Firebase SDK Compat -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+</head>
+<body>
+
+  <div class="container">
+    <div class="header">
+      <div class="logo">S</div>
+      <h1>SOE Cosméticos</h1>
+      <p>Panel Gerencial de Autorización de Crédito</p>
+    </div>
+
+    <!-- Contenedor Principal Dinámico -->
+    <div id="app">
+      <div class="card" style="text-align:center; padding: 40px 20px;">
+        <div class="loading-spinner" style="border-top-color: #E91E63; width: 34px; height: 34px; border-width: 4px;"></div>
+        <p style="margin-top: 14px; font-weight: 600; color: #7f8c8d; font-size: 14px;">Conectando con Firestore...</p>
+      </div>
+    </div>
+
+    <div class="footer">
+      SOE Cosméticos • Módulo Seguro de Excepción de Crédito
+    </div>
+  </div>
+
+  <script>
+    // Configuración Firebase del Proyecto SOE Cosméticos
+    const firebaseConfig = {
+      apiKey: "AIzaSyCzUZ7YBAUMgG-iuMhXqzoqyfKEJi-iC9M",
+      projectId: "soe-cosmeticos",
+      appId: "1:822787207011:android:403933ab204bb6c5bcad56"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+
+    const appDiv = document.getElementById('app');
+
+    // Obtener Token desde URL (?token=EXP-XXXXXX o ?id=...)
+    function obtenerParametro(nombre) {
+      const urlParams = new URLSearchParams(window.location.search);
+      return urlParams.get(nombre);
+    }
+
+    let tokenActual = obtenerParametro('token') || obtenerParametro('id') || '';
+
+    if (!tokenActual) {
+      renderBuscadorToken();
+    } else {
+      cargarSolicitud(tokenActual.trim().toUpperCase());
+    }
+
+    function renderBuscadorToken() {
+      appDiv.innerHTML = `
+        <div class="card search-card">
+          <div style="font-size: 42px; margin-bottom: 10px;">🔑</div>
+          <h2 style="font-size: 18px; font-weight: 800; margin-bottom: 8px;">Ingresar Código de Solicitud</h2>
+          <p style="font-size: 13px; color: #7f8c8d; margin-bottom: 18px;">
+            Introduce el token temporal proporcionado por el vendedor en la alerta de WhatsApp:
+          </p>
+          <input type="text" id="manualToken" class="input-nota" style="text-align:center; font-size: 18px; font-weight: bold; letter-spacing: 2px; text-transform: uppercase;" placeholder="EXP-123456" autofocus />
+          <button class="btn btn-approve" onclick="buscarTokenManual()">Consultar Solicitud</button>
+        </div>
+      `;
+    }
+
+    function buscarTokenManual() {
+      const input = document.getElementById('manualToken');
+      const val = input.value.trim().toUpperCase();
+      if (!val) {
+        alert('Por favor ingresa un token válido');
+        return;
+      }
+      tokenActual = val;
+      cargarSolicitud(val);
+    }
+
+    function cargarSolicitud(token) {
+      appDiv.innerHTML = `
+        <div class="card" style="text-align:center; padding: 40px 20px;">
+          <div class="loading-spinner" style="border-top-color: #E91E63; width: 34px; height: 34px; border-width: 4px;"></div>
+          <p style="margin-top: 14px; font-weight: 600; color: #7f8c8d; font-size: 14px;">Cargando solicitud <b>${token}</b>...</p>
+        </div>
+      `;
+
+      // Escucha en tiempo real de Firestore
+      db.collection('solicitudes_autorizacion').doc(token).onSnapshot(doc => {
+        if (!doc.exists) {
+          appDiv.innerHTML = `
+            <div class="card search-card">
+              <div style="font-size: 44px; margin-bottom: 10px;">⚠️</div>
+              <h2 style="font-size: 18px; color: #C62828; margin-bottom: 8px;">Solicitud No Encontrada</h2>
+              <p style="font-size: 13px; color: #7f8c8d; margin-bottom: 18px;">
+                El token <b>${token}</b> no existe o ha caducado. Verifica que esté escrito correctamente.
+              </p>
+              <button class="btn btn-reject" onclick="renderBuscadorToken()">Ingresar Otro Token</button>
+            </div>
+          `;
+          return;
+        }
+
+        const data = doc.data();
+        renderDetalleSolicitud(token, data);
+      }, err => {
+        appDiv.innerHTML = `
+          <div class="card search-card">
+            <h2 style="color: #C62828; font-size: 16px;">Error de Conexión</h2>
+            <p style="font-size: 13px; margin: 10px 0;">${err.message}</p>
+            <button class="btn btn-reject" onclick="renderBuscadorToken()">Reintentar</button>
+          </div>
+        `;
+      });
+    }
+
+    function renderDetalleSolicitud(token, data) {
+      const estatus = data.estatus || 'PENDIENTE';
+      const clienteNombre = data.cliente_nombre || 'Cliente';
+      const clienteRif = data.cliente_rif || 'N/A';
+      const clienteCodigo = data.cliente_codigo || 'S/C';
+      const vendedorNombre = data.vendedor_nombre || 'Vendedor';
+      const vendedorCodigo = data.vendedor_codigo || '';
+      const montoDeuda = parseFloat(data.monto_deuda || 0).toFixed(2);
+      const pedidosList = data.pedidos_pendientes || [];
+      const mayorRetraso = data.mayor_retraso_dias !== undefined ? data.mayor_retraso_dias : 'N/A';
+
+      let bannerClass = 'status-pendiente';
+      let bannerText = '🟡 PENDIENTE DE APROBACIÓN GERENCIAL';
+
+      if (estatus === 'APROBADO') {
+        bannerClass = 'status-aprobado';
+        bannerText = '🟢 VENTA APROBADA (DESBLOQUEADA)';
+      } else if (estatus === 'RECHAZADO') {
+        bannerClass = 'status-rechazado';
+        bannerText = '🔴 SOLICITUD RECHAZADA';
+      }
+
+      let pedidosHtml = '';
+      if (pedidosList.length > 0) {
+        pedidosHtml = `
+          <div class="debt-orders-list">
+            <div style="font-size: 11px; font-weight: 800; color: #e65100; margin-bottom: 4px;">FACTURAS PENDIENTES (${pedidosList.length}):</div>
+            ${pedidosList.map(p => `
+              <div class="order-item">
+                <span>Pedido <b>${p.numero || 'S/N'}</b></span>
+                <span class="badge">$${parseFloat(p.monto || 0).toFixed(2)} ${p.dias ? '(' + p.dias + ' d)' : ''}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      appDiv.innerHTML = `
+        <div class="card">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div class="token-badge">🔑 ${token}</div>
+            <span style="font-size: 11px; color: #95a5a6; font-weight: 600;">ID de Autorización</span>
+          </div>
+
+          <div class="status-banner ${bannerClass}">
+            ${bannerText}
+          </div>
+
+          <!-- Datos del Vendedor -->
+          <div class="section-title">Vendedor Solicitante</div>
+          <div class="info-group">
+            <div class="info-row">
+              <span class="info-label">Nombre:</span>
+              <span class="info-val">${vendedorNombre}</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">Código:</span>
+              <span class="info-val">${vendedorCodigo}</span>
+            </div>
+          </div>
+
+          <!-- Datos del Cliente -->
+          <div class="section-title">Datos del Cliente</div>
+          <div class="info-group">
+            <div class="info-row">
+              <span class="info-label">Razón Social:</span>
+              <span class="info-val">${clienteNombre}</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">RIF / Cédula:</span>
+              <span class="info-val">${clienteRif}</span>
+            </div>
+            <div class="info-row">
+              <span class="info-label">Código Único:</span>
+              <span class="info-val">${clienteCodigo}</span>
+            </div>
+          </div>
+
+          <!-- Cuadro de Deuda Vencida -->
+          <div class="section-title">Estado de la Deuda</div>
+          <div class="debt-box">
+            <div style="display: flex; justify-content: space-between; align-items: flex-end;">
+              <div>
+                <div style="font-size: 11px; font-weight: 800; color: #bf360c;">SALDO PENDIENTE:</div>
+                <div class="total">$${montoDeuda}</div>
+              </div>
+              <div style="text-align: right;">
+                <div style="font-size: 11px; font-weight: 800; color: #bf360c;">RETRASO:</div>
+                <div style="font-size: 15px; font-weight: 900; color: #d84315;">${mayorRetraso} días</div>
+              </div>
+            </div>
+            ${pedidosHtml}
+          </div>
+
+          ${data.nota_gerencial ? `
+            <div style="background: #f8f9fa; border-left: 3px solid #E91E63; padding: 10px; border-radius: 4px; margin-bottom: 16px; font-size: 12.5px;">
+              <b>Nota Gerencial:</b> ${data.nota_gerencial}
+            </div>
+          ` : ''}
+
+          <!-- Botones de Acción (Solo si está pendiente) -->
+          ${estatus === 'PENDIENTE' ? `
+            <div class="section-title">Resolución Gerencial</div>
+            <input type="text" id="notaInput" class="input-nota" placeholder="Nota u observación opcional..." />
+
+            <button class="btn btn-approve" id="btnAprobar" onclick="resolverSolicitud('${token}', 'APROBADO')">
+              ✅ APROBAR VENTA (Excepción de Crédito)
+            </button>
+
+            <button class="btn btn-reject" id="btnRechazar" onclick="resolverSolicitud('${token}', 'RECHAZADO')">
+              ❌ RECHAZAR SOLICITUD
+            </button>
+          ` : `
+            <div style="text-align: center; padding: 10px; color: #7f8c8d; font-size: 12.5px;">
+              ${estatus === 'APROBADO'
+                ? '✅ <b>Venta autorizada.</b> El vendedor ya tiene el pedido desbloqueado en su SOE App.'
+                : '❌ <b>Solicitud rechazada.</b> El flujo del pedido permanece bloqueado.'}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    async function resolverSolicitud(token, nuevoEstatus) {
+      const nota = (document.getElementById('notaInput') ? document.getElementById('notaInput').value.trim() : '');
+      const btnAprobar = document.getElementById('btnAprobar');
+      const btnRechazar = document.getElementById('btnRechazar');
+
+      const accionTexto = nuevoEstatus === 'APROBADO' ? 'APROBAR esta venta' : 'RECHAZAR la solicitud';
+      if (!confirm(`¿Estás seguro de que deseas ${accionTexto}?`)) {
+        return;
+      }
+
+      if (btnAprobar) btnAprobar.disabled = true;
+      if (btnRechazar) btnRechazar.disabled = true;
+
+      try {
+        const updateData = {
+          estatus: nuevoEstatus,
+          fecha_resolucion: firebase.firestore.FieldValue.serverTimestamp(),
+          resuelto_por: 'Gerencia (Web Directa)',
+        };
+        if (nota) updateData.nota_gerencial = nota;
+
+        await db.collection('solicitudes_autorizacion').doc(token).update(updateData);
+
+        // Notificación sonora / visual opcional
+        if (nuevoEstatus === 'APROBADO') {
+          alert('🎉 ¡Venta Aprobada con Éxito!\n\nEl vendedor ha sido desbloqueado inmediatamente en tiempo real para continuar con el pedido.');
+        } else {
+          alert('Solicitud rechazada. Se ha actualizado el estatus en el sistema.');
+        }
+      } catch (e) {
+        alert('Error al actualizar en Firestore: ' + e.message);
+        if (btnAprobar) btnAprobar.disabled = false;
+        if (btnRechazar) btnRechazar.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
