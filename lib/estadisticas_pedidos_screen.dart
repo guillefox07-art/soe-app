@@ -1,6 +1,9 @@
+import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:excel/excel.dart' hide Border;
 import 'package:flutter/material.dart';
 import 'app_theme.dart';
+import 'file_download_helper.dart';
 
 class EstadisticasPedidosScreen extends StatefulWidget {
   const EstadisticasPedidosScreen({super.key});
@@ -64,6 +67,263 @@ class _EstadisticasPedidosScreenState extends State<EstadisticasPedidosScreen> {
     return '${_mesesNombres[m.month - 1]} ${m.year}';
   }
 
+  bool _esCancelado(dynamic estatus) {
+    final st = estatus?.toString().trim().toLowerCase() ?? '';
+    return st == 'cancelado' || st == 'anulado';
+  }
+
+  String _limpiarNombreArchivo(String texto) {
+    return texto
+        .trim()
+        .replaceAll(RegExp(r'\s+'), '_')
+        .replaceAll(RegExp(r'[^a-zA-Z0-9_\-]'), '');
+  }
+
+  String _formatearFechaCorta(Timestamp? t) {
+    if (t == null) return 'Sin fecha';
+    final d = t.toDate();
+    final dd = d.day.toString().padLeft(2, '0');
+    final mm = d.month.toString().padLeft(2, '0');
+    final hh = d.hour.toString().padLeft(2, '0');
+    final min = d.minute.toString().padLeft(2, '0');
+    return '$dd/$mm/${d.year} $hh:$min';
+  }
+
+  Future<void> _exportarExcelEstadisticas({
+    required String tipo,
+    required List<QueryDocumentSnapshot> allDocs,
+  }) async {
+    try {
+      final String etiquetaPeriodo = _periodoFiltro == 'Mes Anterior'
+          ? _formatearMes(_mesAnteriorSeleccionado)
+          : _periodoFiltro;
+      final String sufijoPeriodo = _limpiarNombreArchivo(etiquetaPeriodo);
+
+      final List<QueryDocumentSnapshot> docsPeriodo = [];
+      final Map<String, _ResumenVendedor> resumenVendedores = {};
+
+      int totalValidos = 0;
+      int procesados = 0;
+      int preparados = 0;
+      int despachados = 0;
+      int pagados = 0;
+      double totalFacturado = 0.0;
+      double totalCobrado = 0.0;
+
+      for (final doc in allDocs) {
+        final data = doc.data() as Map<String, dynamic>;
+        if (_esCancelado(data['estatus'])) continue;
+
+        final Timestamp? t = data['fecha'] as Timestamp?;
+        if (t == null || !_perteneceAlPeriodo(t.toDate())) continue;
+
+        final String codVend = (data['vendedor_codigo'] ?? 'S/C').toString().trim();
+        final String nomVend = (data['vendedor'] ?? 'Vendedor').toString().trim();
+        final String estatus = (data['estatus'] ?? 'Procesado').toString().trim();
+        final double monto = (data['total_pagar'] as num?)?.toDouble() ?? 0.0;
+
+        final rv = resumenVendedores.putIfAbsent(
+          codVend,
+          () => _ResumenVendedor(codigo: codVend, nombre: nomVend),
+        );
+        rv.total++;
+        rv.facturado += monto;
+        if (estatus == 'Procesado') rv.procesados++;
+        if (estatus == 'Preparado') rv.preparados++;
+        if (estatus == 'Despachado' || estatus == 'Despachados') rv.despachados++;
+        if (estatus == 'Pagado') {
+          rv.pagados++;
+          rv.cobrado += monto;
+        }
+
+        if (_vendedorFiltro != 'TODOS' && codVend != _vendedorFiltro) {
+          continue;
+        }
+
+        docsPeriodo.add(doc);
+        totalValidos++;
+        totalFacturado += monto;
+        if (estatus == 'Procesado') procesados++;
+        if (estatus == 'Preparado') preparados++;
+        if (estatus == 'Despachado' || estatus == 'Despachados') despachados++;
+        if (estatus == 'Pagado') {
+          pagados++;
+          totalCobrado += monto;
+        }
+      }
+
+      final excel = Excel.createExcel();
+      late String nombreArchivo;
+      late String tituloTexto;
+
+      if (tipo == 'cierre') {
+        final Sheet sheet = excel['Cierre_Periodo'];
+        excel.setDefaultSheet('Cierre_Periodo');
+        final double efectividad = totalValidos > 0 ? (pagados / totalValidos) * 100 : 0.0;
+
+        sheet.appendRow([
+          TextCellValue('CIERRE DE ESTADÍSTICAS - SOE COSMÉTICOS'),
+        ]);
+        sheet.appendRow([
+          TextCellValue('Período'),
+          TextCellValue(etiquetaPeriodo),
+        ]);
+        sheet.appendRow([
+          TextCellValue('Filtro Vendedor'),
+          TextCellValue(_vendedorFiltro == 'TODOS' ? 'Todos los vendedores' : _vendedorFiltro),
+        ]);
+        sheet.appendRow([TextCellValue('')]);
+        sheet.appendRow([
+          TextCellValue('CONCEPTO'),
+          TextCellValue('CANTIDAD'),
+          TextCellValue('PORCENTAJE'),
+          TextCellValue('MONTO (\$)'),
+        ]);
+        sheet.appendRow([
+          TextCellValue('Pedidos Válidos (sin cancelados)'),
+          TextCellValue('$totalValidos'),
+          TextCellValue('100.0%'),
+          TextCellValue(totalFacturado.toStringAsFixed(2)),
+        ]);
+        sheet.appendRow([
+          TextCellValue('Procesados'),
+          TextCellValue('$procesados'),
+          TextCellValue('${(totalValidos > 0 ? (procesados / totalValidos) * 100 : 0.0).toStringAsFixed(1)}%'),
+          TextCellValue(''),
+        ]);
+        sheet.appendRow([
+          TextCellValue('Preparados'),
+          TextCellValue('$preparados'),
+          TextCellValue('${(totalValidos > 0 ? (preparados / totalValidos) * 100 : 0.0).toStringAsFixed(1)}%'),
+          TextCellValue(''),
+        ]);
+        sheet.appendRow([
+          TextCellValue('Despachados'),
+          TextCellValue('$despachados'),
+          TextCellValue('${(totalValidos > 0 ? (despachados / totalValidos) * 100 : 0.0).toStringAsFixed(1)}%'),
+          TextCellValue(''),
+        ]);
+        sheet.appendRow([
+          TextCellValue('Pagados (Cobrados)'),
+          TextCellValue('$pagados'),
+          TextCellValue('${efectividad.toStringAsFixed(1)}%'),
+          TextCellValue(totalCobrado.toStringAsFixed(2)),
+        ]);
+
+        nombreArchivo = 'Cierre_Estadisticas_$sufijoPeriodo.xlsx';
+        tituloTexto = 'Cierre de Estadísticas ($etiquetaPeriodo)';
+      } else if (tipo == 'vendedores') {
+        final Sheet sheet = excel['Detalle_Vendedores'];
+        excel.setDefaultSheet('Detalle_Vendedores');
+
+        sheet.appendRow([
+          TextCellValue('CÓDIGO'),
+          TextCellValue('VENDEDOR'),
+          TextCellValue('PEDIDOS VÁLIDOS'),
+          TextCellValue('PROCESADOS'),
+          TextCellValue('PREPARADOS'),
+          TextCellValue('DESPACHADOS'),
+          TextCellValue('PAGADOS'),
+          TextCellValue('% EFECTIVIDAD COBRO'),
+          TextCellValue('FACTURADO (\$)'),
+          TextCellValue('COBRADO (\$)'),
+        ]);
+
+        final lista = resumenVendedores.values.toList()
+          ..sort((a, b) => b.facturado.compareTo(a.facturado));
+        for (final rv in lista) {
+          final double pct = rv.total > 0 ? (rv.pagados / rv.total) * 100 : 0.0;
+          sheet.appendRow([
+            TextCellValue(rv.codigo),
+            TextCellValue(rv.nombre),
+            TextCellValue('${rv.total}'),
+            TextCellValue('${rv.procesados}'),
+            TextCellValue('${rv.preparados}'),
+            TextCellValue('${rv.despachados}'),
+            TextCellValue('${rv.pagados}'),
+            TextCellValue('${pct.toStringAsFixed(1)}%'),
+            TextCellValue(rv.facturado.toStringAsFixed(2)),
+            TextCellValue(rv.cobrado.toStringAsFixed(2)),
+          ]);
+        }
+
+        nombreArchivo = 'Detalle_Vendedores_$sufijoPeriodo.xlsx';
+        tituloTexto = 'Detalle por Vendedor ($etiquetaPeriodo)';
+      } else {
+        final Sheet sheet = excel['Datos_Filtrados'];
+        excel.setDefaultSheet('Datos_Filtrados');
+
+        sheet.appendRow([
+          TextCellValue('N° PEDIDO'),
+          TextCellValue('FECHA'),
+          TextCellValue('ESTATUS'),
+          TextCellValue('CÓD. CLIENTE'),
+          TextCellValue('CLIENTE'),
+          TextCellValue('CÓD. VENDEDOR'),
+          TextCellValue('VENDEDOR'),
+          TextCellValue('TOTAL (\$)'),
+        ]);
+
+        docsPeriodo.sort((a, b) {
+          final tA = (a.data() as Map<String, dynamic>)['fecha'] as Timestamp?;
+          final tB = (b.data() as Map<String, dynamic>)['fecha'] as Timestamp?;
+          if (tA == null && tB == null) return 0;
+          if (tA == null) return 1;
+          if (tB == null) return -1;
+          return tB.compareTo(tA);
+        });
+
+        for (final doc in docsPeriodo) {
+          final data = doc.data() as Map<String, dynamic>;
+          sheet.appendRow([
+            TextCellValue(data['numero_pedido']?.toString() ?? '#0000'),
+            TextCellValue(_formatearFechaCorta(data['fecha'] as Timestamp?)),
+            TextCellValue(data['estatus']?.toString() ?? 'Procesado'),
+            TextCellValue(data['codigo_cliente']?.toString() ?? 'S/C'),
+            TextCellValue(data['cliente']?.toString() ?? 'N/A'),
+            TextCellValue(data['vendedor_codigo']?.toString() ?? 'S/C'),
+            TextCellValue(data['vendedor']?.toString() ?? 'N/A'),
+            TextCellValue(((data['total_pagar'] as num?)?.toDouble() ?? 0.0).toStringAsFixed(2)),
+          ]);
+        }
+
+        final String sufijoVend = _vendedorFiltro == 'TODOS'
+            ? 'Todos'
+            : _limpiarNombreArchivo(_vendedorFiltro);
+        nombreArchivo = 'Datos_Filtrados_${sufijoPeriodo}_$sufijoVend.xlsx';
+        tituloTexto = 'Datos Filtrados ($etiquetaPeriodo)';
+      }
+
+      final fileBytes = excel.save();
+      if (fileBytes != null) {
+        await descargarOCompartirArchivoBytes(
+          bytes: Uint8List.fromList(fileBytes),
+          nombreArchivo: nombreArchivo,
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          texto: tituloTexto,
+          asunto: tituloTexto,
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Excel generado: $nombreArchivo'),
+              backgroundColor: AppColors.success,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error al exportar Excel: $e'),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+      }
+    }
+  }
+
   bool _perteneceAlPeriodo(DateTime fecha) {
     final now = DateTime.now();
     switch (_periodoFiltro) {
@@ -87,12 +347,64 @@ class _EstadisticasPedidosScreenState extends State<EstadisticasPedidosScreen> {
     }
   }
 
+  List<QueryDocumentSnapshot> _ultimoSnapshotDocs = [];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('Estadísticas de Pedidos'),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'Exportar Excel',
+            icon: const Icon(Icons.download_outlined, color: AppColors.primary),
+            onSelected: (opcion) {
+              if (_ultimoSnapshotDocs.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('No hay datos cargados para exportar')),
+                );
+                return;
+              }
+              _exportarExcelEstadisticas(
+                tipo: opcion,
+                allDocs: _ultimoSnapshotDocs,
+              );
+            },
+            itemBuilder: (context) => const [
+              PopupMenuItem<String>(
+                value: 'cierre',
+                child: Row(
+                  children: [
+                    Icon(Icons.summarize_outlined, color: AppColors.primary, size: 20),
+                    SizedBox(width: 10),
+                    Text('Cierre del Período (Excel)'),
+                  ],
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'vendedores',
+                child: Row(
+                  children: [
+                    Icon(Icons.badge_outlined, color: AppColors.secondary, size: 20),
+                    SizedBox(width: 10),
+                    Text('Detalle por Vendedor (Excel)'),
+                  ],
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'filtrados',
+                child: Row(
+                  children: [
+                    Icon(Icons.filter_alt_outlined, color: AppColors.success, size: 20),
+                    SizedBox(width: 10),
+                    Text('Datos Filtrados (Excel)'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance.collection('pedidos').snapshots(),
@@ -112,6 +424,7 @@ class _EstadisticasPedidosScreenState extends State<EstadisticasPedidosScreen> {
           }
 
           final allDocs = snapshot.data!.docs;
+          _ultimoSnapshotDocs = allDocs;
           final mesesDisponibles = _obtenerMesesAnteriores(allDocs);
           if (!mesesDisponibles.contains(_mesAnteriorSeleccionado) &&
               mesesDisponibles.isNotEmpty) {
@@ -122,7 +435,7 @@ class _EstadisticasPedidosScreenState extends State<EstadisticasPedidosScreen> {
           final Map<String, String> vendedoresMap = {};
           for (final doc in allDocs) {
             final data = doc.data() as Map<String, dynamic>;
-            if (data['estatus'] == 'Cancelado') continue;
+            if (_esCancelado(data['estatus'])) continue;
             final cod = (data['vendedor_codigo'] ?? '').toString().trim();
             final nom = (data['vendedor'] ?? cod).toString().trim();
             if (cod.isNotEmpty) {
@@ -151,7 +464,7 @@ class _EstadisticasPedidosScreenState extends State<EstadisticasPedidosScreen> {
 
           for (final doc in allDocs) {
             final data = doc.data() as Map<String, dynamic>;
-            if (data['estatus'] == 'Cancelado') continue;
+            if (_esCancelado(data['estatus'])) continue;
 
             final Timestamp? t = data['fecha'] as Timestamp?;
             if (t == null) continue;
@@ -646,6 +959,11 @@ class _EstadisticasPedidosScreenState extends State<EstadisticasPedidosScreen> {
           Text(
             '${rv.total} pedido(s) • Cobrados: ${rv.pagados} (${pctCobro.toStringAsFixed(0)}%)',
             style: const TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Proc: ${rv.procesados} • Prep: ${rv.preparados} • Desp: ${rv.despachados} • Pag: ${rv.pagados}',
+            style: const TextStyle(fontSize: 11, color: AppColors.textSecondary),
           ),
           const SizedBox(height: 5),
           ClipRRect(

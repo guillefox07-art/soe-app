@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:share_plus/share_plus.dart';
+import 'file_download_helper.dart';
 import 'productos.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -167,6 +167,29 @@ Future<String> _generarCodigoCliente() async {
   return "CLSOE-${siguiente.toString().padLeft(3, '0')}";
 }
 
+bool esUsuarioAdministracionCotejo({
+  required String rolUsuario,
+  required String codigoUsuario,
+  required String nombreUsuario,
+}) {
+  final rol = rolUsuario.trim().toLowerCase();
+  final cod = codigoUsuario.trim().toLowerCase();
+  final nom = nombreUsuario.trim().toLowerCase();
+  return cod == 'administracion' ||
+      cod == 'administración' ||
+      nom == 'administracion' ||
+      nom == 'administración' ||
+      rol == 'admin' ||
+      rol == 'administrador' ||
+      rol == 'administracion' ||
+      rol == 'administración';
+}
+
+bool esPedidoCancelado(dynamic estatus) {
+  final st = estatus?.toString().trim().toLowerCase() ?? '';
+  return st == 'cancelado' || st == 'anulado';
+}
+
 Future<void> _compartirArchivoBytes({
   required Uint8List bytes,
   required String nombreArchivo,
@@ -174,15 +197,12 @@ Future<void> _compartirArchivoBytes({
   required String texto,
   String? asunto,
 }) async {
-  final xFile = XFile.fromData(
-    bytes,
-    name: nombreArchivo,
+  await descargarOCompartirArchivoBytes(
+    bytes: bytes,
+    nombreArchivo: nombreArchivo,
     mimeType: mimeType,
-  );
-  await Share.shareXFiles(
-    [xFile],
-    text: texto,
-    subject: asunto,
+    texto: texto,
+    asunto: asunto,
   );
 }
 
@@ -321,6 +341,7 @@ Future<void> exportarRankingProductos(BuildContext context) async {
 
     for (var doc in snapshot.docs) {
       final data = doc.data();
+      if (esPedidoCancelado(data['estatus'])) continue;
       final productos = (data['productos'] as List<dynamic>?) ?? [];
       for (var p in productos) {
         String nombre = p['nombre_despacho']?.toString() ?? p['nombre']?.toString() ?? 'Desconocido';
@@ -397,6 +418,7 @@ Future<void> exportarRankingVendedores(BuildContext context) async {
 
     for (var doc in snapshot.docs) {
       final data = doc.data();
+      if (esPedidoCancelado(data['estatus'])) continue;
       String codigo = data['vendedor_codigo']?.toString() ?? 'Sin_codigo';
       String nombre = data['vendedor']?.toString() ?? 'Sin_nombre';
       double totalPagar = (data['total_pagar'] as num?)?.toDouble() ?? 0.0;
@@ -685,7 +707,12 @@ class _LoginScreenState extends State<LoginScreen> {
           return;
         }
 
-        if (rol == 'desarrollador' || rol == 'admin') {
+        if (rol == 'desarrollador' ||
+            esUsuarioAdministracionCotejo(
+              rolUsuario: rol,
+              codigoUsuario: codigoVendedor,
+              nombreUsuario: nombreVendedor,
+            )) {
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
@@ -980,7 +1007,12 @@ class _TerminosCondicionesScreenState extends State<TerminosCondicionesScreen> {
 
       if (!mounted) return;
 
-      if (widget.rolUsuario == 'desarrollador' || widget.rolUsuario == 'admin') {
+      if (widget.rolUsuario == 'desarrollador' ||
+          esUsuarioAdministracionCotejo(
+            rolUsuario: widget.rolUsuario,
+            codigoUsuario: widget.codigoUsuario,
+            nombreUsuario: widget.nombreUsuario,
+          )) {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
@@ -1171,7 +1203,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   void _iniciarListenerCotejoPagosAdmin() {
-    if (widget.rolUsuario.trim().toLowerCase() != 'admin') return;
+    if (!esUsuarioAdministracionCotejo(
+      rolUsuario: widget.rolUsuario,
+      codigoUsuario: widget.codigoUsuario,
+      nombreUsuario: widget.nombreUsuario,
+    )) {
+      return;
+    }
 
     _cotejoPagosSub = FirebaseFirestore.instance
         .collection('pedidos')
@@ -2078,11 +2116,14 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
 
   Color _colorEstatus(String estatus) {
     switch (estatus) {
+      case 'Preparado':
+        return AppColors.secondary;
       case 'Despachado':
         return Colors.blue.shade700;
       case 'Pagado':
         return Colors.green.shade700;
       case 'Cancelado':
+      case 'Anulado':
         return Colors.red.shade700;
       default:
         return Colors.orange.shade700;
@@ -2285,7 +2326,12 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
     int cajasSoe = (data['total_cajas_soe'] as num?)?.toInt() ?? 0;
     int bultosKabellitos = (data['total_bultos_kabellitos'] as num?)?.toInt() ?? 0;
 
-    bool esAdminODev = widget.rolUsuario == 'admin' || widget.rolUsuario == 'desarrollador';
+    bool esAdminODev = widget.rolUsuario == 'desarrollador' ||
+        esUsuarioAdministracionCotejo(
+          rolUsuario: widget.rolUsuario ?? '',
+          codigoUsuario: widget.codigoUsuario ?? '',
+          nombreUsuario: widget.nombreUsuario ?? '',
+        );
     bool esPropio = widget.codigoUsuario == vendedorCod;
     bool puedeEditar = (esAdminODev && estatus != 'Pagado') || (widget.rolUsuario == 'vendedor' && esPropio && (estatus == 'Procesado' || estatus == 'Pendiente'));
 
@@ -2591,7 +2637,12 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
 
   @override
   Widget build(BuildContext context) {
-    bool esAdminODev = widget.rolUsuario == 'admin' || widget.rolUsuario == 'desarrollador';
+    bool esAdminODev = widget.rolUsuario == 'desarrollador' ||
+        esUsuarioAdministracionCotejo(
+          rolUsuario: widget.rolUsuario ?? '',
+          codigoUsuario: widget.codigoUsuario ?? '',
+          nombreUsuario: widget.nombreUsuario ?? '',
+        );
 
     return Scaffold(
       appBar: AppBar(
@@ -2678,7 +2729,7 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
                 if (_filtroEstatus == 'pendientes') {
                   docs = docs.where((d) {
                     final st = (d.data() as Map<String, dynamic>)['estatus']?.toString() ?? 'Procesado';
-                    return st != 'Pagado' && st != 'Cancelado';
+                    return st != 'Pagado' && !esPedidoCancelado(st);
                   }).toList();
                 } else if (_filtroEstatus == 'pagados') {
                   docs = docs.where((d) {
@@ -2789,14 +2840,23 @@ class _GestionPedidosScreenState extends State<GestionPedidosScreen> {
                                       ),
                                       child: DropdownButtonHideUnderline(
                                         child: DropdownButton<String>(
-                                          value: ['Procesado', 'Despachado', 'Pagado', 'Cancelado'].contains(estatusActual) ? estatusActual : 'Procesado',
+                                          value: [
+                                            'Procesado',
+                                            'Preparado',
+                                            'Despachado',
+                                            'Pagado',
+                                            'Cancelado',
+                                          ].contains(estatusActual)
+                                              ? estatusActual
+                                              : (esPedidoCancelado(estatusActual) ? 'Cancelado' : 'Procesado'),
                                           icon: Icon(Icons.arrow_drop_down, color: _colorEstatus(estatusActual)),
                                           style: TextStyle(color: _colorEstatus(estatusActual), fontWeight: FontWeight.bold),
                                           items: const [
                                             DropdownMenuItem(value: 'Procesado', child: Text('🟡 Procesado')),
+                                            DropdownMenuItem(value: 'Preparado', child: Text('🟣 Preparado')),
                                             DropdownMenuItem(value: 'Despachado', child: Text('🔵 Despachado')),
                                             DropdownMenuItem(value: 'Pagado', child: Text('🟢 Pagado')),
-                                            DropdownMenuItem(value: 'Cancelado', child: Text('🔴 Cancelado')),
+                                            DropdownMenuItem(value: 'Cancelado', child: Text('🔴 Anular / Cancelar')),
                                           ],
                                           onChanged: (nuevo) async {
                                             if (nuevo != null && nuevo != estatusActual) {
